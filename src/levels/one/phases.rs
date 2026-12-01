@@ -7,7 +7,7 @@ use crate::{
 };
 
 pub fn get_phases() -> Vec<Phase> {
-    return vec![phase_one()];
+    return vec![phase_one(), phase_two()];
 }
 
 pub fn phase_one() -> Phase {
@@ -23,95 +23,25 @@ pub fn phase_one() -> Phase {
                 path_index: 0,
                 spawn_at: Duration::from_millis(1000),
             },
+        ],
+        reward: PhaseReward {
+            rewards: PlayerCurrencies::from(20, 10, 20),
+        },
+    };
+}
+
+pub fn phase_two() -> Phase {
+    return Phase {
+        enemies: vec![
             EnemySpawnInfo {
                 enemy_type: EnemyType::Slime(SlimeColor::Green),
                 path_index: 0,
-                spawn_at: Duration::from_millis(1500),
+                spawn_at: Duration::from_millis(500),
             },
             EnemySpawnInfo {
                 enemy_type: EnemyType::Slime(SlimeColor::Green),
                 path_index: 0,
-                spawn_at: Duration::from_millis(2000),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(2500),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(3000),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(3500),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(4000),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(4500),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(5000),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(5500),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(6000),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(6500),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(7000),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(7500),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(8000),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(8500),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(9000),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(9500),
-            },
-            EnemySpawnInfo {
-                enemy_type: EnemyType::Slime(SlimeColor::Green),
-                path_index: 0,
-                spawn_at: Duration::from_millis(10000),
+                spawn_at: Duration::from_millis(1000),
             },
         ],
         reward: PhaseReward {

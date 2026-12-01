@@ -138,7 +138,7 @@ pub fn spawn_slime(
             WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("enemy.glb"))),
             SlimeMaterialOverride(handle.clone()),
             PathFollower { path, waypoint },
-            MovementSpeed(10.0),
+            MovementSpeed(2.0),
             DespawnOnExit(GameState::Playing),
             transform,
         ))

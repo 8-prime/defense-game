@@ -1,14 +1,14 @@
 use bevy::{prelude::*, ui::Pressed, ui_widgets::Button};
 
-use crate::{menu::start_menu::StartGameButton, state::GameState};
+use crate::{
+    menu::{MainMenuButton, start_menu::StartGameButton},
+    state::GameState,
+};
 
 pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(GameState::GameOver), setup_game_over_menu);
     app.add_systems(Update, handle_main_menu_button);
 }
-
-#[derive(Component)]
-pub struct MainMenuButton;
 
 pub fn setup_game_over_menu(mut commands: Commands) {
     commands

@@ -5,7 +5,7 @@ use crate::{
     currency::PlayerCurrencies,
     enemies::{Enemy, EnemyType, SpawnEnemyMessage},
     levels::one::spawn_level,
-    state::PhaseState,
+    state::{GameState, PhaseState},
 };
 
 pub fn plugin(app: &mut App) {
@@ -25,6 +25,12 @@ pub fn plugin(app: &mut App) {
 pub struct LevelPhases {
     pub next_phase: usize,
     pub phases: Vec<Phase>,
+}
+
+impl LevelPhases {
+    pub fn has_next(&self) -> bool {
+        return self.next_phase < self.phases.len();
+    }
 }
 
 #[derive(Clone)]
@@ -139,7 +145,7 @@ pub fn phase_ui(mut commands: Commands) {
                         ..default()
                     },
                 ))
-                .with_child((Text::new("▶"), TextFont::from_font_size(24.0)));
+                .with_child((Text::new("Play"), TextFont::from_font_size(24.0)));
         });
 }
 
@@ -156,15 +162,23 @@ pub fn handle_start_phase(
 
 pub fn complete_phase(
     mut next_phase_state: ResMut<NextState<PhaseState>>,
+    mut next_game_state: ResMut<NextState<GameState>>,
     enemies: Query<&Enemy>,
     current_phase: Res<CurrentPhase>,
     mut currency: ResMut<PlayerCurrencies>,
     mut commands: Commands,
+    phase_info: Res<LevelPhases>,
 ) {
     if enemies.count() > 0 || !current_phase.spawning_complete {
         return;
     }
-    next_phase_state.set(PhaseState::Preparing);
+
     currency.deposit(&current_phase.phase.reward.rewards);
     commands.remove_resource::<CurrentPhase>();
+
+    if !phase_info.has_next() {
+        next_game_state.set(GameState::GameWon);
+    }
+
+    next_phase_state.set(PhaseState::Preparing);
 }

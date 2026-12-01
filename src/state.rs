@@ -12,6 +12,7 @@ pub enum GameState {
     MainMenu,
     Playing,
     GameOver,
+    GameWon,
 }
 
 #[derive(Debug, Clone, Copy, Default, Eq, PartialEq, Hash, SubStates)]
