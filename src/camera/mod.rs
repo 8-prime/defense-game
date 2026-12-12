@@ -18,11 +18,38 @@ pub fn plugin(app: &mut App) {
     );
 }
 
+/// Height of the camera above its focus point, in world units.
+const CAMERA_HEIGHT: f32 = 30.0;
+/// Angle below the horizon, in degrees. Keep it below 90: looking straight
+/// down makes `looking_at` with `Vec3::Y` as up degenerate.
+const CAMERA_PITCH_DEG: f32 = 70.0;
+/// Rotation around the vertical axis, in degrees.
+const CAMERA_YAW_DEG: f32 = 5.0;
+
+/// Offset from the focus point to the camera, built from the camera constants.
+pub fn camera_offset() -> Vec3 {
+    position_from_height(
+        CAMERA_HEIGHT,
+        CAMERA_PITCH_DEG.to_radians(),
+        CAMERA_YAW_DEG.to_radians(),
+    )
+}
+
+/// Camera position relative to its focus point for a given height,
+/// pitch (angle below the horizon) and yaw. Both angles are in radians.
+pub fn position_from_height(height: f32, pitch: f32, yaw: f32) -> Vec3 {
+    let distance = height / pitch.tan();
+    let x = distance * yaw.sin();
+    let z = distance * yaw.cos();
+
+    Vec3::new(x, height, z)
+}
+
 pub fn add_camera(mut commands: Commands) {
     commands.spawn((
         MainCamera,
         Camera3d::default(),
-        Transform::from_translation(Vec3::new(-7.0, 18.0, 17.0)).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_translation(camera_offset()).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
 
@@ -39,8 +66,7 @@ pub fn follow_player(
         return;
     };
 
-    let offset = Vec3::new(-7.0, 18.0, 17.0);
-    let target_position = player.translation() + offset;
+    let target_position = player.translation() + camera_offset();
 
     // Higher = faster following
     let smoothing = 5.0;

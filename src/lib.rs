@@ -9,6 +9,7 @@ mod damage;
 mod debug;
 mod enemies;
 mod generator;
+mod grid;
 mod hitbox;
 mod levels;
 mod menu;
