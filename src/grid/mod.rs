@@ -6,7 +6,7 @@ use crate::{
     state::GameState,
 };
 
-mod hex;
+pub mod hex;
 mod hex_dir;
 mod hex_layout;
 

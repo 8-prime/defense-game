@@ -3,6 +3,7 @@ use bevy::{picking::hover::Hovered, prelude::*, window::PrimaryWindow};
 use crate::{
     construction::ui::ConstructionUi,
     currency::Currency,
+    grid::hex::HexLayout,
     state::GameState,
     towers::{self, TowerAssets, tower_type::TowerType},
 };
@@ -71,6 +72,7 @@ pub fn update_placement(
     mut transforms: Query<&mut Transform, With<TowerPreview>>,
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    hex_layout: Res<HexLayout>,
 ) {
     let Some(active) = &placement.active else {
         return;
@@ -95,7 +97,7 @@ pub fn update_placement(
         return;
     };
 
-    transform.translation = position;
+    transform.translation = hex_layout.hex_to_world(hex_layout.world_to_hex(position));
 }
 
 pub fn handle_placement(

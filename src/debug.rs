@@ -1,4 +1,9 @@
-use bevy::{camera::primitives::Aabb, prelude::*, window::PrimaryWindow};
+use bevy::{
+    camera::primitives::Aabb,
+    diagnostic::{EntityCountDiagnosticsPlugin, FrameTimeDiagnosticsPlugin, LogDiagnosticsPlugin},
+    prelude::*,
+    window::PrimaryWindow,
+};
 
 use crate::hitbox::{Hitbox, to_aabb2d};
 
@@ -22,6 +27,12 @@ pub fn plugin(app: &mut App) {
     app.add_systems(Update, draw_hitboxes);
     app.add_systems(Update, toggle_debug);
     app.insert_resource(DebugOptions::default());
+
+    app.add_plugins((
+        FrameTimeDiagnosticsPlugin::default(),
+        EntityCountDiagnosticsPlugin::default(),
+        LogDiagnosticsPlugin::default(),
+    ));
 }
 
 pub fn setup_mouse_coordinates(mut commands: Commands) {
