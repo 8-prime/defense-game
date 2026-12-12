@@ -1,5 +1,3 @@
-use crate::currency::Price;
-
 #[derive(Eq, PartialEq, Hash, Debug, Clone, Copy)]
 pub enum TowerType {
     Turret,
@@ -12,10 +10,7 @@ impl TowerType {
         match self {
             TowerType::Turret => TowerDefinition {
                 name: "Turret",
-                price: Price {
-                    amount: 4,
-                    currency: crate::currency::Currency::Green,
-                },
+                price: 4,
                 range: 10.0,
                 scale: 2.0,
                 scene_path: "turret.glb",
@@ -27,7 +22,7 @@ impl TowerType {
 
 pub struct TowerDefinition {
     pub name: &'static str,
-    pub price: Price,
+    pub price: u64,
     pub range: f32,
     pub scale: f32,
     pub scene_path: &'static str,

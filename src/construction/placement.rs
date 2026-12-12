@@ -2,7 +2,7 @@ use bevy::{picking::hover::Hovered, prelude::*, window::PrimaryWindow};
 
 use crate::{
     construction::ui::ConstructionUi,
-    currency::{PlayerCurrencies, purchase},
+    currency::Currency,
     state::GameState,
     towers::{self, TowerAssets, tower_type::TowerType},
 };
@@ -104,7 +104,7 @@ pub fn handle_placement(
     mut placement: ResMut<PlacementState>,
     transforms: Query<&Transform, With<TowerPreview>>,
     tower_assets: Res<TowerAssets>,
-    mut player_currency: ResMut<PlayerCurrencies>,
+    mut currency: ResMut<Currency>,
     construction_ui: Single<&Hovered, With<ConstructionUi>>,
 ) {
     if construction_ui.0 {
@@ -125,7 +125,7 @@ pub fn handle_placement(
 
     let tower_type = active.tower_type;
     let def = tower_type.define();
-    if !purchase(&mut player_currency, &def.price) {
+    if !currency.try_spend(def.price) {
         return;
     }
 

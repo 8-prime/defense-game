@@ -1,7 +1,4 @@
 use bevy::prelude::*;
-use std::collections::HashMap;
-
-use bevy::ecs::resource::Resource;
 
 use crate::state::GameState;
 
@@ -13,76 +10,31 @@ pub fn plugin(app: &mut App) {
 }
 
 pub fn setup_currency(mut commands: Commands) {
-    commands.insert_resource(PlayerCurrencies::default());
+    commands.insert_resource(Currency::default());
 }
 
-#[derive(PartialEq, Eq, Hash, Debug, Clone, Copy)]
-pub enum Currency {
-    Red,
-    Green,
-    Blue,
-}
+/// The single shared resource that pays for buildings and upgrades.
+#[derive(Resource, Clone, Copy, Debug)]
+pub struct Currency(pub u64);
 
-#[derive(Resource, Clone)]
-pub struct PlayerCurrencies {
-    pub currencies: HashMap<Currency, u64>,
-}
-
-impl PlayerCurrencies {
-    pub fn from(red: u64, green: u64, blue: u64) -> Self {
-        let mut map = HashMap::new();
-
-        map.insert(Currency::Red, red);
-        map.insert(Currency::Green, green);
-        map.insert(Currency::Blue, blue);
-
-        return Self { currencies: map };
-    }
-}
-
-pub struct Price {
-    pub currency: Currency,
-    pub amount: u64,
-}
-
-impl Default for PlayerCurrencies {
+impl Default for Currency {
     fn default() -> Self {
-        let mut currencies = HashMap::new();
-        currencies.insert(Currency::Green, 10);
-        Self {
-            currencies: currencies,
-        }
+        Self(10)
     }
 }
 
-impl PlayerCurrencies {
-    pub fn try_update_balance(&mut self, price: &Price) -> bool {
-        let Some(value) = self.currencies.get_mut(&price.currency) else {
-            return false;
-        };
-
-        if *value < price.amount {
+impl Currency {
+    /// Subtracts `amount` if the balance covers it. Returns whether it did.
+    pub fn try_spend(&mut self, amount: u64) -> bool {
+        if self.0 < amount {
             return false;
         }
 
-        *value = value.saturating_sub(price.amount);
+        self.0 -= amount;
         return true;
     }
 
-    pub fn deposit(&mut self, player_currencies: &PlayerCurrencies) {
-        for (currency, value) in player_currencies.currencies.iter() {
-            match self.currencies.get_mut(currency) {
-                Some(deposit_value) => {
-                    *deposit_value = deposit_value.saturating_add(*value);
-                }
-                None => {
-                    self.currencies.insert(*currency, *value);
-                }
-            }
-        }
+    pub fn deposit(&mut self, amount: u64) {
+        self.0 = self.0.saturating_add(amount);
     }
-}
-
-pub fn purchase(player_currencies: &mut PlayerCurrencies, price: &Price) -> bool {
-    return player_currencies.try_update_balance(price);
 }

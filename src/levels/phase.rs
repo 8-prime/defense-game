@@ -2,7 +2,7 @@ use bevy::{prelude::*, time::Stopwatch, ui::Pressed, ui_widgets::Button};
 use std::time::Duration;
 
 use crate::{
-    currency::PlayerCurrencies,
+    currency::Currency,
     enemies::{Enemy, EnemyType, SpawnEnemyMessage},
     levels::one::spawn_level,
     state::{GameState, PhaseState},
@@ -36,12 +36,8 @@ impl LevelPhases {
 #[derive(Clone)]
 pub struct Phase {
     pub enemies: Vec<EnemySpawnInfo>,
-    pub reward: PhaseReward,
-}
-
-#[derive(Clone)]
-pub struct PhaseReward {
-    pub rewards: PlayerCurrencies,
+    /// Currency paid out when the phase is cleared.
+    pub reward: u64,
 }
 
 #[derive(Clone, Copy)]
@@ -165,7 +161,7 @@ pub fn complete_phase(
     mut next_game_state: ResMut<NextState<GameState>>,
     enemies: Query<&Enemy>,
     current_phase: Res<CurrentPhase>,
-    mut currency: ResMut<PlayerCurrencies>,
+    mut currency: ResMut<Currency>,
     mut commands: Commands,
     phase_info: Res<LevelPhases>,
 ) {
@@ -173,7 +169,7 @@ pub fn complete_phase(
         return;
     }
 
-    currency.deposit(&current_phase.phase.reward.rewards);
+    currency.deposit(current_phase.phase.reward);
     commands.remove_resource::<CurrentPhase>();
 
     if !phase_info.has_next() {

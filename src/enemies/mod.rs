@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::enemies::slime::{SlimeColor, SlimeMaterials, spawn_slime};
+use crate::enemies::slime::spawn_slime;
 
 mod components;
 pub mod slime;
@@ -23,7 +23,7 @@ pub struct Enemy {
 
 #[derive(Clone, Copy)]
 pub enum EnemyType {
-    Slime(SlimeColor),
+    Slime,
 }
 
 pub fn spawn_enemy(
@@ -31,21 +31,10 @@ pub fn spawn_enemy(
     commands: &mut Commands,
     asset_server: &AssetServer,
     transform: Transform,
-    materials: &SlimeMaterials,
     path: usize,
     waypoint: usize,
 ) {
     match enemy_type {
-        EnemyType::Slime(slime_color) => {
-            spawn_slime(
-                commands,
-                asset_server,
-                transform,
-                materials,
-                slime_color,
-                path,
-                waypoint,
-            );
-        }
+        EnemyType::Slime => spawn_slime(commands, asset_server, transform, path, waypoint),
     }
 }

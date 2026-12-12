@@ -1,10 +1,7 @@
 use bevy::prelude::*;
 
 use crate::{
-    enemies::{
-        SpawnEnemyMessage,
-        slime::{SlimeColor, SlimeMaterials, spawn_slime},
-    },
+    enemies::{SpawnEnemyMessage, spawn_enemy},
     generator::spawn_generator,
     levels::{one::phases::get_phases, path::enemy_path, phase::LevelPhases},
     paths::Paths,
@@ -37,7 +34,6 @@ pub fn setup_enemy_resources(mut commands: Commands) {
 pub fn spawn_enemies(
     mut messages: MessageReader<SpawnEnemyMessage>,
     mut commands: Commands,
-    materials: Res<SlimeMaterials>,
     enemy_paths: Res<Paths>,
     asset_server: Res<AssetServer>,
 ) {
@@ -50,13 +46,12 @@ pub fn spawn_enemies(
             return;
         };
 
-        spawn_slime(
+        spawn_enemy(
+            message.enemy_type,
             &mut commands,
             &asset_server,
             Transform::from_translation(*start),
-            &materials,
-            SlimeColor::Green,
-            0,
+            message.path_index,
             1,
         );
     }

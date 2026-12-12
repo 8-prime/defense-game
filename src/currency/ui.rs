@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use crate::{
-    currency::{Currency, PlayerCurrencies, setup_currency},
+    currency::{Currency, setup_currency},
     state::GameState,
 };
 
@@ -22,22 +22,20 @@ pub fn plugin(app: &mut App) {
 pub struct CurrencyUi;
 
 #[derive(Component)]
-pub struct CurrencyInfo(Currency);
+pub struct CurrencyText;
 
 pub fn update_currency_ui(
-    currencies: Res<PlayerCurrencies>,
-    mut texts: Query<(&mut Text, &CurrencyInfo)>,
+    currency: Res<Currency>,
+    mut text: Single<&mut Text, With<CurrencyText>>,
 ) {
-    for (currency, value) in currencies.currencies.iter() {
-        let Some((mut text, _)) = texts.iter_mut().find(|(_, info)| info.0 == *currency) else {
-            continue;
-        };
-
-        *text = Text::new(format!("{currency:?}: {value}"));
+    if !currency.is_changed() {
+        return;
     }
+
+    **text = Text::new(format!("Currency: {}", currency.0));
 }
 
-pub fn spawn_currency_ui(mut commands: Commands, currencies: Res<PlayerCurrencies>) {
+pub fn spawn_currency_ui(mut commands: Commands, currency: Res<Currency>) {
     commands
         .spawn((
             CurrencyUi,
@@ -56,20 +54,16 @@ pub fn spawn_currency_ui(mut commands: Commands, currencies: Res<PlayerCurrencie
             BackgroundColor(Color::srgba(0.05, 0.05, 0.07, 0.9)),
             DespawnOnExit(GameState::Playing),
         ))
-        .with_children(|parent| {
-            for (currency, amount) in currencies.currencies.iter() {
-                parent.spawn((
-                    Name::new(format!("{currency:?} currency info")),
-                    Text::new(format!("{currency:?}: {amount}")),
-                    TextFont::from_font_size(18.0),
-                    TextColor(Color::WHITE),
-                    CurrencyInfo(*currency),
-                    Node {
-                        bottom: px(15),
-                        right: px(15),
-                        ..default()
-                    },
-                ));
-            }
-        });
+        .with_child((
+            Name::new("Currency info"),
+            CurrencyText,
+            Text::new(format!("Currency: {}", currency.0)),
+            TextFont::from_font_size(18.0),
+            TextColor(Color::WHITE),
+            Node {
+                bottom: px(15),
+                right: px(15),
+                ..default()
+            },
+        ));
 }
