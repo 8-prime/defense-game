@@ -33,5 +33,6 @@ pub fn plugin(app: &mut App) {
         generator::plugin,
         currency::plugin,
         menu::plugin,
+        grid::plugin,
     ));
 }

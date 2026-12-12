@@ -58,12 +58,6 @@ pub fn spawn_enemies(
 }
 
 pub fn spawn_level(mut commands: Commands, asset_server: Res<AssetServer>) {
-    // Floor
-    commands.spawn((
-        WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("floor.glb"))),
-        DespawnOnExit(GameState::Playing),
-    ));
-
     spawn_generator(&mut commands, &asset_server);
     spawn_player(&mut commands, &asset_server);
 
