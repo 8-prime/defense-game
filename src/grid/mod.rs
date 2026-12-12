@@ -9,6 +9,7 @@ use crate::{
 pub mod hex;
 mod hex_dir;
 mod hex_layout;
+mod route;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Terrain {
