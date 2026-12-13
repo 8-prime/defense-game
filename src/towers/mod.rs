@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 
 use crate::{
+    grid::hex_dir::HexDir,
     state::GameState,
     towers::{
         components::{Conveyor, Merger, Scrapper, Splitter},
@@ -50,20 +51,25 @@ pub fn spawn_tower(
     commands: &mut Commands,
     tower_type: TowerType,
     position: Vec3,
+    angle: HexDir,
     tower_assets: &TowerAssets,
 ) {
+    let transform = Transform::from_translation(position)
+        .with_rotation(angle.to_rotation())
+        .with_scale(Vec3::splat(tower_type.define().scale));
+
     match tower_type {
-        TowerType::Turret => turret::spawn_turret(commands, position, tower_assets),
+        TowerType::Turret => turret::spawn_turret(commands, transform, tower_assets),
         TowerType::Scrapper => {
-            spawn_structure(commands, tower_type, Scrapper, position, tower_assets)
+            spawn_structure(commands, tower_type, Scrapper, transform, tower_assets)
         }
         TowerType::Conveyor => {
-            spawn_structure(commands, tower_type, Conveyor, position, tower_assets)
+            spawn_structure(commands, tower_type, Conveyor, transform, tower_assets)
         }
         TowerType::Splitter => {
-            spawn_structure(commands, tower_type, Splitter, position, tower_assets)
+            spawn_structure(commands, tower_type, Splitter, transform, tower_assets)
         }
-        TowerType::Merger => spawn_structure(commands, tower_type, Merger, position, tower_assets),
+        TowerType::Merger => spawn_structure(commands, tower_type, Merger, transform, tower_assets),
     }
 }
 
@@ -72,7 +78,7 @@ fn spawn_structure(
     commands: &mut Commands,
     tower_type: TowerType,
     marker: impl Component,
-    position: Vec3,
+    transform: Transform,
     tower_assets: &TowerAssets,
 ) {
     let Some(visuals) = tower_assets.towers.get(&tower_type) else {
@@ -82,7 +88,7 @@ fn spawn_structure(
     commands.spawn((
         marker,
         WorldAssetRoot(visuals.scene.clone()),
-        Transform::from_translation(position).with_scale(Vec3::splat(tower_type.define().scale)),
+        transform,
         DespawnOnExit(GameState::Playing),
     ));
 }

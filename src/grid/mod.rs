@@ -2,13 +2,16 @@ use bevy::prelude::*;
 use std::{collections::HashMap, f32::consts::FRAC_PI_2};
 
 use crate::{
-    grid::hex::{HEX_SIZE, Hex, HexLayout},
+    grid::{
+        hex::{HEX_SIZE, Hex},
+        hex_layout::HexLayout,
+    },
     state::GameState,
 };
 
 pub mod hex;
-mod hex_dir;
-mod hex_layout;
+pub mod hex_dir;
+pub mod hex_layout;
 mod route;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

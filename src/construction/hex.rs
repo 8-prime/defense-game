@@ -2,10 +2,7 @@ use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
     construction::placement::PlacementState,
-    grid::{
-        Grid,
-        hex::{Hex, HexLayout},
-    },
+    grid::{Grid, hex::Hex, hex_layout::HexLayout},
     state::GameState,
 };
 

@@ -6,7 +6,7 @@ use crate::{
     damage::Health,
     enemies::Enemy,
     state::GameState,
-    towers::{TowerAssets, tower_type::TowerType},
+    towers::TowerAssets,
 };
 
 #[derive(Component)]
@@ -67,7 +67,11 @@ pub fn aim_turrets(
             continue;
         };
 
-        let target_rotation = Transform::IDENTITY.looking_to(dir, Vec3::Y).rotation;
+        // `dir` is in world space, but `head.rotation` is relative to its parent,
+        // which may itself be rotated (e.g. the turret's placement angle).
+        let parent_rotation = head_global.rotation() * head.rotation.inverse();
+        let world_target = Transform::IDENTITY.looking_to(dir, Vec3::Y).rotation;
+        let target_rotation = parent_rotation.inverse() * world_target;
         head.rotation = head.rotation.rotate_towards(target_rotation, max_angle)
     }
 }
@@ -142,7 +146,7 @@ pub fn handle_turret_attack(
     }
 }
 
-pub fn spawn_turret(commands: &mut Commands, position: Vec3, tower_assets: &TowerAssets) {
+pub fn spawn_turret(commands: &mut Commands, transform: Transform, tower_assets: &TowerAssets) {
     let Some(visuals) = tower_assets
         .towers
         .get(&super::tower_type::TowerType::Turret)
@@ -154,8 +158,7 @@ pub fn spawn_turret(commands: &mut Commands, position: Vec3, tower_assets: &Towe
         Turret,
         AttackCooldown(Timer::from_seconds(1.0, TimerMode::Repeating)),
         WorldAssetRoot(visuals.scene.clone()),
-        Transform::from_translation(position)
-            .with_scale(Vec3::splat(TowerType::Turret.define().scale)),
+        transform,
         DespawnOnExit(GameState::Playing),
     ));
 }

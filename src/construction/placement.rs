@@ -1,9 +1,12 @@
-use bevy::{picking::hover::Hovered, prelude::*, window::PrimaryWindow};
+use bevy::{
+    input::mouse::AccumulatedMouseScroll, picking::hover::Hovered, prelude::*,
+    window::PrimaryWindow,
+};
 
 use crate::{
     construction::ui::ConstructionUi,
     currency::Currency,
-    grid::hex::HexLayout,
+    grid::{hex_dir::HexDir, hex_layout::HexLayout},
     state::GameState,
     towers::{self, TowerAssets, tower_type::TowerType},
 };
@@ -12,7 +15,7 @@ pub fn plugin(app: &mut App) {
     app.insert_resource(PlacementState { active: None });
     app.add_systems(
         Update,
-        (update_placement, handle_placement)
+        (rotate_placement, update_placement, handle_placement)
             .run_if(in_state(GameState::Playing))
             .chain(),
     );
@@ -27,6 +30,7 @@ pub struct PlacementState {
 pub struct ActivePlacement {
     pub tower_type: TowerType,
     pub preview_entity: Entity,
+    pub angle: HexDir,
 }
 
 #[derive(Component)]
@@ -64,7 +68,26 @@ pub fn begin_placement(
     placement.active = Some(ActivePlacement {
         tower_type,
         preview_entity,
+        angle: HexDir::default(),
     })
+}
+
+/// Rotates the active placement by one hex side per scrolled frame.
+/// Scrolling down rotates clockwise (seen from above), scrolling up counter-clockwise.
+pub fn rotate_placement(
+    scroll: Res<AccumulatedMouseScroll>,
+    mut placement: ResMut<PlacementState>,
+) {
+    let Some(active) = &mut placement.active else {
+        return;
+    };
+
+    // HexDir steps counter-clockwise, so a clockwise step is 5 steps (-1 mod 6).
+    if scroll.delta.y < 0.0 {
+        active.angle = active.angle.rotated(5);
+    } else if scroll.delta.y > 0.0 {
+        active.angle = active.angle.rotated(1);
+    }
 }
 
 pub fn update_placement(
@@ -98,6 +121,7 @@ pub fn update_placement(
     };
 
     transform.translation = hex_layout.hex_to_world(hex_layout.world_to_hex(position));
+    transform.rotation = active.angle.to_rotation();
 }
 
 pub fn handle_placement(
@@ -126,6 +150,7 @@ pub fn handle_placement(
     }
 
     let tower_type = active.tower_type;
+    let angle = active.angle;
     let def = tower_type.define();
     if !currency.try_spend(def.price) {
         return;
@@ -137,6 +162,7 @@ pub fn handle_placement(
         &mut commands,
         tower_type,
         transform.translation,
+        angle,
         &tower_assets,
     );
 }
