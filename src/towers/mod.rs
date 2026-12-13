@@ -3,15 +3,17 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 
 use crate::{
-    grid::hex_dir::HexDir,
+    grid::{hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
     state::GameState,
     towers::{
         components::{Conveyor, LightBulletFactory, Merger, Scrapper, Splitter},
+        ports::Ports,
         tower_type::TowerType,
     },
 };
 
 pub mod components;
+pub mod ports;
 pub mod tower_type;
 mod turret;
 
@@ -50,15 +52,17 @@ fn load_tower_assets(mut commands: Commands, asset_server: Res<AssetServer>) {
 pub fn spawn_tower(
     commands: &mut Commands,
     tower_type: TowerType,
-    position: Vec3,
+    origin: Hex,
     angle: HexDir,
+    hex_layout: &HexLayout,
     tower_assets: &TowerAssets,
 ) {
-    let transform = Transform::from_translation(position)
+    let definition = tower_type.define();
+    let transform = Transform::from_translation(hex_layout.hex_to_world(origin))
         .with_rotation(angle.to_rotation())
-        .with_scale(Vec3::splat(tower_type.define().scale));
+        .with_scale(Vec3::splat(definition.scale));
 
-    match tower_type {
+    let spawned = match tower_type {
         TowerType::Turret => turret::spawn_turret(commands, transform, tower_assets),
         TowerType::Scrapper => {
             spawn_structure(commands, tower_type, Scrapper, transform, tower_assets)
@@ -77,6 +81,12 @@ pub fn spawn_tower(
             transform,
             tower_assets,
         ),
+    };
+
+    if let Some(entity) = spawned {
+        commands
+            .entity(entity)
+            .insert(Ports::from_defs(definition.ports, origin, angle));
     }
 }
 
@@ -87,15 +97,16 @@ fn spawn_structure(
     marker: impl Component,
     transform: Transform,
     tower_assets: &TowerAssets,
-) {
-    let Some(visuals) = tower_assets.towers.get(&tower_type) else {
-        return;
-    };
+) -> Option<Entity> {
+    let visuals = tower_assets.towers.get(&tower_type)?;
 
-    commands.spawn((
-        marker,
-        WorldAssetRoot(visuals.scene.clone()),
-        transform,
-        DespawnOnExit(GameState::Playing),
-    ));
+    let entity = commands
+        .spawn((
+            marker,
+            WorldAssetRoot(visuals.scene.clone()),
+            transform,
+            DespawnOnExit(GameState::Playing),
+        ))
+        .id();
+    Some(entity)
 }

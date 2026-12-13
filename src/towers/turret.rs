@@ -146,19 +146,23 @@ pub fn handle_turret_attack(
     }
 }
 
-pub fn spawn_turret(commands: &mut Commands, transform: Transform, tower_assets: &TowerAssets) {
-    let Some(visuals) = tower_assets
+pub fn spawn_turret(
+    commands: &mut Commands,
+    transform: Transform,
+    tower_assets: &TowerAssets,
+) -> Option<Entity> {
+    let visuals = tower_assets
         .towers
-        .get(&super::tower_type::TowerType::Turret)
-    else {
-        return;
-    };
+        .get(&super::tower_type::TowerType::Turret)?;
 
-    commands.spawn((
-        Turret,
-        AttackCooldown(Timer::from_seconds(1.0, TimerMode::Repeating)),
-        WorldAssetRoot(visuals.scene.clone()),
-        transform,
-        DespawnOnExit(GameState::Playing),
-    ));
+    let entity = commands
+        .spawn((
+            Turret,
+            AttackCooldown(Timer::from_seconds(1.0, TimerMode::Repeating)),
+            WorldAssetRoot(visuals.scene.clone()),
+            transform,
+            DespawnOnExit(GameState::Playing),
+        ))
+        .id();
+    Some(entity)
 }

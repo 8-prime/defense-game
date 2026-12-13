@@ -1,3 +1,5 @@
+use crate::{grid::hex::Hex, towers::ports::PortDef};
+
 #[derive(Eq, PartialEq, Hash, Debug, Clone, Copy)]
 pub enum TowerType {
     Turret,
@@ -28,6 +30,8 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "turret.glb",
                 icon_path: "ui/turret.png",
+                // Feed chute on the back edge.
+                ports: const { &[PortDef::input(Hex::ZERO, 3)] },
             },
             TowerType::Scrapper => TowerDefinition {
                 name: "Scrapper",
@@ -36,6 +40,14 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "scrapper.glb",
                 icon_path: "ui/scrapper.png",
+                // One intake on the outer edge of each of its three hexes.
+                ports: const {
+                    &[
+                        PortDef::input(Hex::ZERO, 3),
+                        PortDef::input(Hex::new(1, -1), 1),
+                        PortDef::input(Hex::new(1, 0), 5),
+                    ]
+                },
             },
             TowerType::Conveyor => TowerDefinition {
                 name: "Conveyor",
@@ -44,6 +56,8 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "conveyor_straight.glb",
                 icon_path: "ui/conveyor.png",
+                // Conveyors have no fixed in/out; their connected edges are resolved per piece.
+                ports: &[],
             },
             TowerType::Splitter => TowerDefinition {
                 name: "Splitter",
@@ -52,6 +66,16 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "splitter.glb",
                 icon_path: "ui/splitter.png",
+                ports: const {
+                    &[
+                        PortDef::input(Hex::ZERO, 3),
+                        PortDef::output(Hex::ZERO, 0),
+                        PortDef::output(Hex::ZERO, 1),
+                        PortDef::output(Hex::ZERO, 2),
+                        PortDef::output(Hex::ZERO, 4),
+                        PortDef::output(Hex::ZERO, 5),
+                    ]
+                },
             },
             TowerType::Merger => TowerDefinition {
                 name: "Merger",
@@ -60,6 +84,16 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "merger.glb",
                 icon_path: "ui/merger.png",
+                ports: const {
+                    &[
+                        PortDef::output(Hex::ZERO, 0),
+                        PortDef::input(Hex::ZERO, 1),
+                        PortDef::input(Hex::ZERO, 2),
+                        PortDef::input(Hex::ZERO, 3),
+                        PortDef::input(Hex::ZERO, 4),
+                        PortDef::input(Hex::ZERO, 5),
+                    ]
+                },
             },
             TowerType::LightBulletFactory => TowerDefinition {
                 name: "Light Bullet Factory",
@@ -68,6 +102,13 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "light_bullet_factory.glb",
                 icon_path: "ui/light_bullet_factory.png",
+                // Spans the origin hex and its HexDir(0) neighbour; flows along that axis.
+                ports: const {
+                    &[
+                        PortDef::input(Hex::ZERO, 3),
+                        PortDef::output(Hex::new(1, 0), 0),
+                    ]
+                },
             },
         }
     }
@@ -80,4 +121,6 @@ pub struct TowerDefinition {
     pub scale: f32,
     pub scene_path: &'static str,
     pub icon_path: &'static str,
+    /// Item ports, relative to the origin hex at rotation `HexDir(0)`.
+    pub ports: &'static [PortDef],
 }

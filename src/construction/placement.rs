@@ -132,6 +132,7 @@ pub fn handle_placement(
     tower_assets: Res<TowerAssets>,
     mut currency: ResMut<Currency>,
     construction_ui: Single<&Hovered, With<ConstructionUi>>,
+    hex_layout: Res<HexLayout>,
 ) {
     if construction_ui.0 {
         return;
@@ -161,8 +162,9 @@ pub fn handle_placement(
     towers::spawn_tower(
         &mut commands,
         tower_type,
-        transform.translation,
+        hex_layout.world_to_hex(transform.translation),
         angle,
+        &hex_layout,
         &tower_assets,
     );
 }
