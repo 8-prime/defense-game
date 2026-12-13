@@ -127,9 +127,7 @@ pub fn animate_generator(
 pub fn spawn_generator(commands: &mut Commands, asset_server: &AssetServer) {
     let generator_entity = commands
         .spawn((
-            WorldAssetRoot(
-                asset_server.load(GltfAssetLabel::Scene(0).from_asset("power_core.glb")),
-            ),
+            WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("miner.glb"))),
             Generator(10),
             DespawnOnExit(GameState::Playing),
         ))

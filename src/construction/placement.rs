@@ -56,7 +56,7 @@ pub fn begin_placement(
         .spawn((
             TowerPreview,
             WorldAssetRoot(visuals.scene.clone()),
-            Transform::default().with_scale(Vec3::splat(TowerType::Turret.define().scale)),
+            Transform::default().with_scale(Vec3::splat(tower_type.define().scale)),
             Visibility::default(),
         ))
         .id();

@@ -1,10 +1,21 @@
 #[derive(Eq, PartialEq, Hash, Debug, Clone, Copy)]
 pub enum TowerType {
     Turret,
+    Scrapper,
+    // Always defined as the straight piece; placement picks the turn variant.
+    Conveyor,
+    Splitter,
+    Merger,
 }
 
 impl TowerType {
-    pub const ALL: [Self; 1] = [Self::Turret];
+    pub const ALL: [Self; 5] = [
+        Self::Turret,
+        Self::Scrapper,
+        Self::Conveyor,
+        Self::Splitter,
+        Self::Merger,
+    ];
 
     pub fn define(&self) -> TowerDefinition {
         match self {
@@ -15,6 +26,38 @@ impl TowerType {
                 scale: 2.0,
                 scene_path: "turret.glb",
                 icon_path: "ui/turret.png",
+            },
+            TowerType::Scrapper => TowerDefinition {
+                name: "Scrapper",
+                price: 10,
+                range: 0.0,
+                scale: 1.0,
+                scene_path: "scrapper.glb",
+                icon_path: "ui/scrapper.png",
+            },
+            TowerType::Conveyor => TowerDefinition {
+                name: "Conveyor",
+                price: 1,
+                range: 0.0,
+                scale: 1.0,
+                scene_path: "conveyor_straight.glb",
+                icon_path: "ui/conveyor.png",
+            },
+            TowerType::Splitter => TowerDefinition {
+                name: "Splitter",
+                price: 2,
+                range: 0.0,
+                scale: 1.0,
+                scene_path: "splitter.glb",
+                icon_path: "ui/splitter.png",
+            },
+            TowerType::Merger => TowerDefinition {
+                name: "Merger",
+                price: 2,
+                range: 0.0,
+                scale: 1.0,
+                scene_path: "merger.glb",
+                icon_path: "ui/merger.png",
             },
         }
     }
