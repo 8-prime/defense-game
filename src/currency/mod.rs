@@ -19,7 +19,7 @@ pub struct Currency(pub u64);
 
 impl Default for Currency {
     fn default() -> Self {
-        Self(10)
+        Self(100)
     }
 }
 

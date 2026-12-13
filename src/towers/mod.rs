@@ -6,7 +6,7 @@ use crate::{
     grid::hex_dir::HexDir,
     state::GameState,
     towers::{
-        components::{Conveyor, Merger, Scrapper, Splitter},
+        components::{Conveyor, LightBulletFactory, Merger, Scrapper, Splitter},
         tower_type::TowerType,
     },
 };
@@ -70,6 +70,13 @@ pub fn spawn_tower(
             spawn_structure(commands, tower_type, Splitter, transform, tower_assets)
         }
         TowerType::Merger => spawn_structure(commands, tower_type, Merger, transform, tower_assets),
+        TowerType::LightBulletFactory => spawn_structure(
+            commands,
+            tower_type,
+            LightBulletFactory,
+            transform,
+            tower_assets,
+        ),
     }
 }
 

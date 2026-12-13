@@ -6,15 +6,17 @@ pub enum TowerType {
     Conveyor,
     Splitter,
     Merger,
+    LightBulletFactory,
 }
 
 impl TowerType {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Turret,
         Self::Scrapper,
         Self::Conveyor,
         Self::Splitter,
         Self::Merger,
+        Self::LightBulletFactory,
     ];
 
     pub fn define(&self) -> TowerDefinition {
@@ -23,7 +25,7 @@ impl TowerType {
                 name: "Turret",
                 price: 4,
                 range: 10.0,
-                scale: 2.0,
+                scale: 1.0,
                 scene_path: "turret.glb",
                 icon_path: "ui/turret.png",
             },
@@ -58,6 +60,14 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "merger.glb",
                 icon_path: "ui/merger.png",
+            },
+            TowerType::LightBulletFactory => TowerDefinition {
+                name: "Light Bullet Factory",
+                price: 8,
+                range: 0.0,
+                scale: 1.0,
+                scene_path: "light_bullet_factory.glb",
+                icon_path: "ui/light_bullet_factory.png",
             },
         }
     }
