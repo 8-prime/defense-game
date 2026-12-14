@@ -6,7 +6,10 @@ use std::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 
 use crate::{
-    logistics::port_index::{PortIndex, PortRef},
+    logistics::{
+        port_index::{PortIndex, PortRef},
+        transport::LineItems,
+    },
     state::GameState,
     towers::ports::{PortKind, Ports},
 };
@@ -38,6 +41,9 @@ impl LineEnd {
     }
 }
 
+/// How long an item takes to cross one conveyor piece, in fixed ticks (64 per second).
+pub const TICKS_PER_PIECE: u64 = 16;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LineState {
     /// One end is an output: items flow from `start` to `end`.
@@ -53,6 +59,7 @@ pub enum LineState {
 /// When [`LineState::Flowing`], `start` is the output feeding the line and `pieces`
 /// are ordered from `start` to `end`. Otherwise the order carries no meaning.
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
+#[require(LineItems)]
 pub struct ConveyorLine {
     pub pieces: Vec<Entity>,
     pub start: LineEnd,
@@ -61,6 +68,11 @@ pub struct ConveyorLine {
 }
 
 impl ConveyorLine {
+    /// Ticks from being sent at `start` to arriving at `end`. Zero for a direct line.
+    pub fn travel_ticks(&self) -> u64 {
+        self.pieces.len() as u64 * TICKS_PER_PIECE
+    }
+
     /// Picks the state from the two ends and orders the line so items flow `start` → `end`.
     fn oriented(mut pieces: Vec<Entity>, start: LineEnd, end: LineEnd) -> Self {
         let (start, end, state) = match (start.kind(), end.kind()) {
@@ -92,11 +104,43 @@ pub struct InLine(pub Entity);
 #[relationship_target(relationship = InLine)]
 pub struct LinePieces(Vec<Entity>);
 
+/// On a flowing line: the building whose output feeds it.
+#[derive(Component, Debug)]
+#[relationship(relationship_target = OutgoingLines)]
+pub struct LineFrom(pub Entity);
+
+/// On a building: the flowing lines its outputs feed. Kept in sync from [`LineFrom`].
+#[derive(Component, Debug)]
+#[relationship_target(relationship = LineFrom)]
+pub struct OutgoingLines(Vec<Entity>);
+
+impl OutgoingLines {
+    pub fn lines(&self) -> &[Entity] {
+        &self.0
+    }
+}
+
+/// On a flowing line: the building whose input it delivers into.
+#[derive(Component, Debug)]
+#[relationship(relationship_target = IncomingLines)]
+pub struct LineTo(pub Entity);
+
+/// On a building: the flowing lines delivering into its inputs. Kept in sync from [`LineTo`].
+#[derive(Component, Debug)]
+#[relationship_target(relationship = LineTo)]
+pub struct IncomingLines(Vec<Entity>);
+
+impl IncomingLines {
+    pub fn lines(&self) -> &[Entity] {
+        &self.0
+    }
+}
+
 /// Rebuilds every line whenever a port was placed or removed.
 ///
 /// A full rebuild only happens on placement/removal and is linear in the number of
 /// ports, so it stays cheap; it can be narrowed to the touched lines later if needed.
-fn rebuild_lines(
+pub(super) fn rebuild_lines(
     mut commands: Commands,
     index: Res<PortIndex>,
     ports: Query<(Entity, &Ports)>,
@@ -112,9 +156,18 @@ fn rebuild_lines(
 
     for line in lines {
         let pieces = line.pieces.clone();
-        let id = commands
-            .spawn((line, DespawnOnExit(GameState::Playing)))
-            .id();
+        let (start, end, state) = (line.start, line.end, line.state);
+        let mut spawned = commands.spawn((line, DespawnOnExit(GameState::Playing)));
+        // Only flowing lines move items, so only they are hooked up to buildings.
+        if state == LineState::Flowing {
+            if let LineEnd::Port(source) = start {
+                spawned.insert(LineFrom(source.entity));
+            }
+            if let LineEnd::Port(target) = end {
+                spawned.insert(LineTo(target.entity));
+            }
+        }
+        let id = spawned.id();
         for piece in pieces {
             commands.entity(piece).insert(InLine(id));
         }

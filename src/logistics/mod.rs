@@ -6,7 +6,13 @@ mod debug;
 pub mod items;
 pub mod lines;
 pub mod port_index;
+pub mod transport;
 
 pub fn plugin(app: &mut App) {
-    app.add_plugins((port_index::plugin, lines::plugin, debug::plugin));
+    app.add_plugins((
+        port_index::plugin,
+        lines::plugin,
+        transport::plugin,
+        debug::plugin,
+    ));
 }

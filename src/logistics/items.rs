@@ -158,6 +158,34 @@ impl Outbox {
     pub fn counts(&self) -> &ItemCounts {
         &self.counts
     }
+
+    /// Empties the outbox into `outputs` shares that are as even as possible.
+    ///
+    /// Each kind is split on its own. What does not divide evenly goes one item each
+    /// to the outputs starting at [`Outbox::next_port`], which then moves on, so
+    /// leftovers rotate over time instead of always landing on the first output.
+    pub fn split_evenly(&mut self, outputs: usize) -> Vec<Vec<Stack>> {
+        let mut shares = vec![Vec::new(); outputs];
+        if outputs == 0 {
+            return shares;
+        }
+
+        for &kind in ItemKind::ALL {
+            let total = self.counts.take(kind, u32::MAX);
+            if total == 0 {
+                continue;
+            }
+            let (base, extra) = (total / outputs as u32, total as usize % outputs);
+            for i in 0..outputs {
+                let count = base + u32::from(i < extra);
+                if count > 0 {
+                    shares[(self.next_port + i) % outputs].push(Stack::new(kind, count));
+                }
+            }
+            self.next_port = (self.next_port + extra) % outputs;
+        }
+        shares
+    }
 }
 
 #[cfg(test)]
@@ -196,5 +224,21 @@ mod tests {
         // Taking more than is there just takes what there is.
         assert_eq!(outbox.take(ItemKind::Ore, 100), 6);
         assert_eq!(outbox.room(), 6);
+    }
+
+    #[test]
+    fn split_evenly_rotates_the_leftovers() {
+        let mut outbox = Outbox::new(100);
+        outbox.push(Stack::new(ItemKind::LightBullet, 7));
+        let shares = outbox.split_evenly(3);
+        assert_eq!(outbox.room(), 100);
+        // 7 = 3 + 2 + 2: the extra one goes to the first output...
+        let counts: Vec<u32> = shares.iter().map(|s| s[0].count).collect();
+        assert_eq!(counts, [3, 2, 2]);
+
+        // ...and next time to the second.
+        outbox.push(Stack::new(ItemKind::LightBullet, 7));
+        let counts: Vec<u32> = outbox.split_evenly(3).iter().map(|s| s[0].count).collect();
+        assert_eq!(counts, [2, 3, 2]);
     }
 }
