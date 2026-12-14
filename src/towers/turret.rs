@@ -5,11 +5,14 @@ use crate::{
     core::AttackCooldown,
     damage::Health,
     enemies::Enemy,
+    logistics::items::{Inbox, ItemKind},
     state::GameState,
     towers::TowerAssets,
 };
 
+/// Fires one shot per light bullet in its inbox.
 #[derive(Component)]
+#[require(Inbox = Inbox::new(200, &[ItemKind::LightBullet]))]
 pub struct Turret;
 
 #[derive(Component)]

@@ -3,6 +3,7 @@
 use bevy::prelude::*;
 
 mod debug;
+pub mod items;
 pub mod lines;
 pub mod port_index;
 
