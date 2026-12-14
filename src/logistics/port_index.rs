@@ -33,7 +33,7 @@ impl PortIndex {
         self.get(port.facing(), port.edge.opposite())
     }
 
-    fn insert(&mut self, entity: Entity, ports: &Ports) {
+    pub(crate) fn insert(&mut self, entity: Entity, ports: &Ports) {
         for (index, port) in ports.0.iter().enumerate() {
             let previous = self.0.insert(
                 (port.hex, port.edge),

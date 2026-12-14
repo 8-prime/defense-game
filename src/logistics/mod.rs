@@ -3,8 +3,9 @@
 use bevy::prelude::*;
 
 mod debug;
+pub mod lines;
 pub mod port_index;
 
 pub fn plugin(app: &mut App) {
-    app.add_plugins((port_index::plugin, debug::plugin));
+    app.add_plugins((port_index::plugin, lines::plugin, debug::plugin));
 }
