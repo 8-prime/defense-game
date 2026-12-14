@@ -2,8 +2,9 @@ use bevy::prelude::*;
 
 use crate::{
     enemies::{SpawnEnemyMessage, spawn_enemy},
-    generator::spawn_generator,
+    grid::{hex::Hex, hex_layout::HexLayout},
     levels::{one::phases::get_phases, path::enemy_path, phase::LevelPhases},
+    miner::spawn_miner,
     paths::Paths,
     player::spawn_player,
     state::GameState,
@@ -57,8 +58,12 @@ pub fn spawn_enemies(
     }
 }
 
-pub fn spawn_level(mut commands: Commands, asset_server: Res<AssetServer>) {
-    spawn_generator(&mut commands, &asset_server);
+pub fn spawn_level(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    hex_layout: Res<HexLayout>,
+) {
+    spawn_miner(&mut commands, &asset_server, Hex::ZERO, &hex_layout);
     spawn_player(&mut commands, &asset_server);
 
     // Lighting

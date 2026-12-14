@@ -8,12 +8,12 @@ mod currency;
 mod damage;
 mod debug;
 mod enemies;
-mod generator;
 mod grid;
 mod hitbox;
 mod levels;
 mod logistics;
 mod menu;
+mod miner;
 mod paths;
 mod player;
 mod state;
@@ -31,7 +31,6 @@ pub fn plugin(app: &mut App) {
         construction::plugin,
         camera::plugin,
         debug::plugin,
-        generator::plugin,
         currency::plugin,
         menu::plugin,
         grid::plugin,
