@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use crate::{
-    bullet::spawn_bullet,
+    bullet::{BulletAssets, spawn_bullet},
     damage::Health,
     enemies::Enemy,
     logistics::{
@@ -122,7 +122,7 @@ pub fn fire_turrets(
     turrets: Query<(&mut Inbox, &TurretParts), With<Turret>>,
     sounds: Res<TurretSounds>,
     mut commands: Commands,
-    asset_server: Res<AssetServer>,
+    bullet_assets: Res<BulletAssets>,
     globals: Query<&GlobalTransform>,
 ) {
     for (mut inbox, parts) in turrets {
@@ -148,7 +148,7 @@ pub fn fire_turrets(
             let flown = gap * (shots - i) as f32;
             spawn_bullet(
                 &mut commands,
-                &asset_server,
+                &bullet_assets,
                 dir,
                 pos + dir * flown,
                 BULLET_SPEED,

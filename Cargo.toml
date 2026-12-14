@@ -7,6 +7,13 @@ edition = "2024"
 bevy = { version = "0.20.0", features = ["dynamic_linking", "jpeg", "flac"] }
 log = { version = "*", features = ["max_level_debug", "release_max_level_warn"] }
 pathfinding = "4.17.0"
+# Only for the `tracy` feature; `ondemand` records only while a Tracy viewer is connected.
+tracy-client = { version = "0.19", optional = true, features = ["ondemand"] }
+
+[features]
+# Profiling with Tracy: `cargo run --profile profiling --features tracy`,
+# then connect the Tracy viewer whenever you want to start recording.
+tracy = ["bevy/trace_tracy", "dep:tracy-client"]
 
 # Enable a small amount of optimization in the dev profile.
 [profile.dev]
@@ -20,6 +27,12 @@ opt-level = 3
 codegen-units = 1
 lto = "thin"
 strip = true
+
+# Release build that keeps symbols, so profilers can show call stacks.
+[profile.profiling]
+inherits = "release"
+strip = false
+debug = "line-tables-only"
 
 [package.metadata.wgsl-analyzer]
 edition = "2026_pre"
