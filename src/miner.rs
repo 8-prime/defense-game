@@ -4,15 +4,21 @@ use bevy::prelude::*;
 
 use crate::{
     grid::{hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
-    logistics::items::Outbox,
+    logistics::{
+        items::{ItemKind, Outbox, Stack},
+        production::Recipe,
+    },
     state::GameState,
     towers::ports::{PortDef, Ports},
 };
 
 /// Produces ore into its outbox, which leaves through its single output.
 #[derive(Component)]
-#[require(Outbox = Outbox::new(500))]
+#[require(Outbox = Outbox::new(500), Recipe = MINER_RECIPE)]
 pub struct Miner;
+
+/// 1 ore every 16 ticks: 4 per second.
+const MINER_RECIPE: Recipe = Recipe::new(None, Stack::new(ItemKind::Ore, 1), 16);
 
 /// The chute runs out along local -X and opens on the far edge of the hex next to the centre.
 const PORTS: &[PortDef] = &[PortDef::output(Hex::new(-1, 0), 3)];

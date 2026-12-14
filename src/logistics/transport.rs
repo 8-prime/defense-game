@@ -2,7 +2,9 @@
 //!
 //! 1. **emit**: every building empties its [`Outbox`] onto its flowing outgoing lines.
 //! 2. **deliver**: every line hands what has arrived at its end to the [`Inbox`] there.
-//! 3. **pass through**: mergers and splitters move their inbox into their outbox.
+//! 3. **process**: buildings turn their inbox into their outbox. Here that is only
+//!    mergers and splitters passing items through; crafting joins the same step
+//!    (see [`LogisticsStep::Process`]).
 //!
 //! Lines carry [`Packet`]s (a counted stack plus the tick it was sent), not single
 //! items, so the cost depends on how many packets move, not how many items.
@@ -21,12 +23,31 @@ use crate::{
 };
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<LogisticsTick>().add_systems(
-        FixedUpdate,
-        (advance_tick, emit, deliver, pass_through)
-            .chain()
-            .run_if(in_state(GameState::Playing)),
-    );
+    app.init_resource::<LogisticsTick>()
+        .configure_sets(
+            FixedUpdate,
+            (LogisticsStep::Move, LogisticsStep::Process)
+                .chain()
+                .run_if(in_state(GameState::Playing)),
+        )
+        .add_systems(
+            FixedUpdate,
+            (
+                (advance_tick, emit, deliver)
+                    .chain()
+                    .in_set(LogisticsStep::Move),
+                pass_through.in_set(LogisticsStep::Process),
+            ),
+        );
+}
+
+/// The two halves of a logistics tick, in order.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LogisticsStep {
+    /// Outboxes onto lines, lines into inboxes.
+    Move,
+    /// Buildings work on what is in their inbox and fill their outbox.
+    Process,
 }
 
 /// A line stops taking new items once this many are stuck at its end.

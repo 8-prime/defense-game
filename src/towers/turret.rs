@@ -2,15 +2,17 @@ use bevy::prelude::*;
 
 use crate::{
     bullet::spawn_bullet,
-    core::AttackCooldown,
     damage::Health,
     enemies::Enemy,
-    logistics::items::{Inbox, ItemKind},
+    logistics::{
+        items::{Inbox, ItemKind},
+        transport::LogisticsStep,
+    },
     state::GameState,
     towers::TowerAssets,
 };
 
-/// Fires one shot per light bullet in its inbox.
+/// Fires one shot per light bullet that arrives in its inbox.
 #[derive(Component)]
 #[require(Inbox = Inbox::new(200, &[ItemKind::LightBullet]))]
 pub struct Turret;
@@ -28,10 +30,9 @@ pub struct TurretSounds {
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Startup, load_turret_sounds);
-    app.add_systems(
-        Update,
-        (resolve_turret_parts, aim_turrets, handle_turret_attack).chain(),
-    );
+    app.add_systems(Update, (resolve_turret_parts, aim_turrets).chain());
+    // Right after delivery, in the same tick the bullets arrived in.
+    app.add_systems(FixedUpdate, fire_turrets.in_set(LogisticsStep::Process));
 }
 
 pub fn load_turret_sounds(mut commands: Commands, asset_server: Res<AssetServer>) {
@@ -109,22 +110,18 @@ pub fn resolve_turret_parts(
     }
 }
 
-pub fn handle_turret_attack(
-    time: Res<Time>,
-    turrets: Query<(&mut AttackCooldown, &TurretParts), With<Turret>>,
+/// Shoots every bullet in the inbox at once: as many shots per tick as bullets arrived.
+///
+/// There is no fire rate; the supply line decides how fast a turret shoots.
+pub fn fire_turrets(
+    turrets: Query<(&mut Inbox, &TurretParts), With<Turret>>,
     sounds: Res<TurretSounds>,
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     globals: Query<&GlobalTransform>,
 ) {
-    for (mut cooldown, parts) in turrets {
-        cooldown.0.tick(time.delta());
-        if !cooldown.0.is_finished() {
-            continue;
-        }
-
-        cooldown.0.reset();
-
+    for (mut inbox, parts) in turrets {
+        // Without a muzzle (model still loading) the bullets stay in the inbox.
         let Ok(muzzle) = globals.get(parts.muzzle) else {
             continue;
         };
@@ -132,15 +129,17 @@ pub fn handle_turret_attack(
         let pos = muzzle.translation();
         let dir = muzzle.forward().as_vec3();
 
-        spawn_bullet(
-            &mut commands,
-            &asset_server,
-            dir,
-            pos,
-            10.0, // speed
-            33.0, // damage
-            5.0,  // size
-        );
+        for _ in 0..inbox.take(ItemKind::LightBullet, u32::MAX) {
+            spawn_bullet(
+                &mut commands,
+                &asset_server,
+                dir,
+                pos,
+                10.0, // speed
+                33.0, // damage
+                5.0,  // size
+            );
+        }
 
         // commands.spawn((
         //     AudioPlayer::new(sounds.fire.clone()),
@@ -161,7 +160,6 @@ pub fn spawn_turret(
     let entity = commands
         .spawn((
             Turret,
-            AttackCooldown(Timer::from_seconds(1.0, TimerMode::Repeating)),
             WorldAssetRoot(visuals.scene.clone()),
             transform,
             DespawnOnExit(GameState::Playing),

@@ -6,6 +6,7 @@ mod debug;
 pub mod items;
 pub mod lines;
 pub mod port_index;
+pub mod production;
 pub mod transport;
 
 pub fn plugin(app: &mut App) {
@@ -13,6 +14,7 @@ pub fn plugin(app: &mut App) {
         port_index::plugin,
         lines::plugin,
         transport::plugin,
+        production::plugin,
         debug::plugin,
     ));
 }

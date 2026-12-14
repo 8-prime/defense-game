@@ -1,6 +1,9 @@
 use bevy::prelude::*;
 
-use crate::logistics::items::{Inbox, ItemKind, Outbox};
+use crate::logistics::{
+    items::{Inbox, ItemKind, Outbox, Stack},
+    production::Recipe,
+};
 
 /// Takes any item in and turns it into resources.
 #[derive(Component)]
@@ -27,8 +30,16 @@ pub struct Merger;
 #[require(
     Inbox = Inbox::new(200, &[ItemKind::Ore]),
     Outbox = Outbox::new(500),
+    Recipe = LIGHT_BULLET_RECIPE,
 )]
 pub struct LightBulletFactory;
+
+/// 1 ore into 10 light bullets every 16 ticks: up to 4 ore in, 40 bullets out per second.
+const LIGHT_BULLET_RECIPE: Recipe = Recipe::new(
+    Some(Stack::new(ItemKind::Ore, 1)),
+    Stack::new(ItemKind::LightBullet, 10),
+    16,
+);
 
 #[cfg(test)]
 mod tests {

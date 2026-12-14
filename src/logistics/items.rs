@@ -31,7 +31,7 @@ pub struct Stack {
 }
 
 impl Stack {
-    pub fn new(kind: ItemKind, count: u32) -> Self {
+    pub const fn new(kind: ItemKind, count: u32) -> Self {
         Self { kind, count }
     }
 }
