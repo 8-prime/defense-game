@@ -12,6 +12,7 @@ mod generator;
 mod grid;
 mod hitbox;
 mod levels;
+mod logistics;
 mod menu;
 mod paths;
 mod player;
@@ -34,5 +35,6 @@ pub fn plugin(app: &mut App) {
         currency::plugin,
         menu::plugin,
         grid::plugin,
+        logistics::plugin,
     ));
 }

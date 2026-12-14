@@ -3,7 +3,7 @@ use std::f32::consts::PI;
 use crate::grid::hex::Hex;
 use bevy::prelude::*;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct HexDir(pub u8);
 
 impl HexDir {
