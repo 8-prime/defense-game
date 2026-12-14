@@ -136,4 +136,63 @@ mod tests {
 
         assert_eq!(index.partner(&factory_ports.0[0]), None);
     }
+    const CONVEYOR: &[PortDef] = &[PortDef::belt(Hex::ZERO, 3), PortDef::belt(Hex::ZERO, 0)];
+
+    #[test]
+    fn conveyor_keeps_its_placement_rotation() {
+        // Rotated one step, the ends sit on edges 4 and 1 instead of 3 and 0.
+        let ports = placed(CONVEYOR, Hex::ZERO, 1);
+        assert_eq!(ports.0[0].edge, HexDir(4));
+        assert_eq!(ports.0[1].edge, HexDir(1));
+    }
+
+    #[test]
+    fn conveyors_in_a_row_connect_to_each_other_and_to_buildings() {
+        let mut index = PortIndex::default();
+        let first = Entity::from_raw_u32(1).unwrap();
+        let second = Entity::from_raw_u32(2).unwrap();
+        let turret = Entity::from_raw_u32(3).unwrap();
+
+        let first_ports = placed(CONVEYOR, Hex::ZERO, 0);
+        let second_ports = placed(CONVEYOR, Hex::new(1, 0), 0);
+        let turret_ports = placed(&[PortDef::input(Hex::ZERO, 3)], Hex::new(2, 0), 0);
+        index.insert(first, &first_ports);
+        index.insert(second, &second_ports);
+        index.insert(turret, &turret_ports);
+
+        // first's +X end meets second's -X end.
+        let link = index.partner(&first_ports.0[1]).unwrap();
+        assert_eq!((link.entity, link.index), (second, 0));
+        assert!(PortKind::Belt.connects_to(link.kind));
+
+        // second's +X end meets the turret's input.
+        let link = index.partner(&second_ports.0[1]).unwrap();
+        assert_eq!((link.entity, link.kind), (turret, PortKind::In));
+
+        // first's -X end is a loose end.
+        assert_eq!(index.partner(&first_ports.0[0]), None);
+    }
+
+    #[test]
+    fn sideways_conveyor_does_not_connect() {
+        let mut index = PortIndex::default();
+        let first = Entity::from_raw_u32(1).unwrap();
+        let second = Entity::from_raw_u32(2).unwrap();
+
+        let first_ports = placed(CONVEYOR, Hex::ZERO, 0);
+        // Next hex along, but turned so its ends face edges 4 and 1.
+        let second_ports = placed(CONVEYOR, Hex::new(1, 0), 1);
+        index.insert(first, &first_ports);
+        index.insert(second, &second_ports);
+
+        assert_eq!(index.partner(&first_ports.0[1]), None);
+    }
+
+    #[test]
+    fn same_kind_building_ports_do_not_connect() {
+        assert!(!PortKind::Out.connects_to(PortKind::Out));
+        assert!(!PortKind::In.connects_to(PortKind::In));
+        assert!(PortKind::Out.connects_to(PortKind::In));
+        assert!(PortKind::Belt.connects_to(PortKind::Out));
+    }
 }

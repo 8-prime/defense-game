@@ -6,6 +6,21 @@ use crate::grid::{hex::Hex, hex_dir::HexDir};
 pub enum PortKind {
     In,
     Out,
+    /// One end of a conveyor piece. Has no direction of its own; the line it
+    /// belongs to decides which way items flow.
+    Belt,
+}
+
+impl PortKind {
+    /// Whether two facing ports of these kinds form a valid connection.
+    /// Belts connect to anything; building ports need one input and one output.
+    pub fn connects_to(self, other: PortKind) -> bool {
+        match (self, other) {
+            (PortKind::Belt, _) | (_, PortKind::Belt) => true,
+            (PortKind::In, PortKind::Out) | (PortKind::Out, PortKind::In) => true,
+            (PortKind::In, PortKind::In) | (PortKind::Out, PortKind::Out) => false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -29,6 +44,14 @@ impl PortDef {
             hex,
             edge: HexDir(edge),
             kind: PortKind::Out,
+        }
+    }
+
+    pub const fn belt(hex: Hex, edge: u8) -> Self {
+        Self {
+            hex,
+            edge: HexDir(edge),
+            kind: PortKind::Belt,
         }
     }
 

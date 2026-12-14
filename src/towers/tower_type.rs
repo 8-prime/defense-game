@@ -56,8 +56,9 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "conveyor_straight.glb",
                 icon_path: "ui/conveyor.png",
-                // Conveyors have no fixed in/out; their connected edges are resolved per piece.
-                ports: &[],
+                // The straight piece runs along its local X axis; rotating it on
+                // placement rotates both ends with it.
+                ports: const { &[PortDef::belt(Hex::ZERO, 3), PortDef::belt(Hex::ZERO, 0)] },
             },
             TowerType::Splitter => TowerDefinition {
                 name: "Splitter",
