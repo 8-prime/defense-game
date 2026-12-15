@@ -40,7 +40,7 @@ pub struct LightBulletFactory;
 /// at turrets every tick, which the turrets' per-tick stagger turns into a smooth stream.
 const LIGHT_BULLET_RECIPE: Recipe = Recipe::new(
     Some(Stack::new(ItemKind::Ore, 1)),
-    Stack::new(ItemKind::LightBullet, 100),
+    Stack::new(ItemKind::LightBullet, 1),
     1,
 );
 

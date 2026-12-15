@@ -18,7 +18,7 @@ use crate::{
 pub struct Miner;
 
 /// 1 ore every 16 ticks: 4 per second.
-const MINER_RECIPE: Recipe = Recipe::new(None, Stack::new(ItemKind::Ore, 1), 16);
+const MINER_RECIPE: Recipe = Recipe::new(None, Stack::new(ItemKind::Ore, 1), 8);
 
 /// The chute runs out along local -X and opens on the far edge of the hex next to the centre.
 const PORTS: &[PortDef] = &[PortDef::output(Hex::new(-1, 0), 3)];
