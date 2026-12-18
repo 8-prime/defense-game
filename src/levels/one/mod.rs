@@ -6,7 +6,6 @@ use crate::{
     levels::{one::phases::get_phases, path::enemy_path, phase::LevelPhases},
     miner::spawn_miner,
     paths::Paths,
-    player::spawn_player,
     state::GameState,
 };
 
@@ -64,7 +63,6 @@ pub fn spawn_level(
     hex_layout: Res<HexLayout>,
 ) {
     spawn_miner(&mut commands, &asset_server, Hex::ZERO, &hex_layout);
-    spawn_player(&mut commands, &asset_server);
 
     // Lighting
     commands.spawn((

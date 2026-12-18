@@ -1,21 +1,13 @@
 use bevy::prelude::*;
 
-use crate::{
-    player::{Player, move_player},
-    state::GameState,
-};
+use crate::state::GameState;
 
 #[derive(Component)]
 pub struct MainCamera;
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Startup, add_camera);
-    app.add_systems(
-        Update,
-        follow_player
-            .after(move_player)
-            .run_if(in_state(GameState::Playing)),
-    );
+    app.add_systems(Update, move_camera.run_if(in_state(GameState::Playing)));
 }
 
 /// Height of the camera above its focus point, in world units.
@@ -25,6 +17,8 @@ const CAMERA_HEIGHT: f32 = 30.0;
 const CAMERA_PITCH_DEG: f32 = 70.0;
 /// Rotation around the vertical axis, in degrees.
 const CAMERA_YAW_DEG: f32 = 5.0;
+/// Camera movement speed over the ground plane, in world units per second.
+const CAMERA_SPEED: f32 = 20.0;
 
 /// Offset from the focus point to the camera, built from the camera constants.
 pub fn camera_offset() -> Vec3 {
@@ -53,25 +47,36 @@ pub fn add_camera(mut commands: Commands) {
     ));
 }
 
-pub fn follow_player(
+/// Moves the camera over the ground plane, relative to its current view.
+/// Its orientation and height stay fixed.
+pub fn move_camera(
     time: Res<Time>,
-    player: Query<&GlobalTransform, With<Player>>,
-    mut camera: Query<&mut Transform, (With<Camera3d>, Without<Player>)>,
+    keyboard: Res<ButtonInput<KeyCode>>,
+    mut camera: Single<&mut Transform, With<MainCamera>>,
 ) {
-    let Ok(player) = player.single() else {
+    let forward = camera.forward().as_vec3();
+    let right = camera.right().as_vec3();
+    let forward = Vec3::new(forward.x, 0.0, forward.z).normalize_or_zero();
+    let right = Vec3::new(right.x, 0.0, right.z).normalize_or_zero();
+
+    let mut direction = Vec3::ZERO;
+    if keyboard.pressed(KeyCode::KeyW) {
+        direction += forward;
+    }
+    if keyboard.pressed(KeyCode::KeyS) {
+        direction -= forward;
+    }
+    if keyboard.pressed(KeyCode::KeyD) {
+        direction += right;
+    }
+    if keyboard.pressed(KeyCode::KeyA) {
+        direction -= right;
+    }
+
+    let direction = direction.normalize_or_zero();
+    if direction == Vec3::ZERO {
         return;
-    };
+    }
 
-    let Ok(mut camera) = camera.single_mut() else {
-        return;
-    };
-
-    let target_position = player.translation() + camera_offset();
-
-    // Higher = faster following
-    let smoothing = 5.0;
-
-    let t = 1.0 - (-smoothing * time.delta_secs()).exp();
-
-    camera.translation = camera.translation.lerp(target_position, t);
+    camera.translation += direction * CAMERA_SPEED * time.delta_secs();
 }

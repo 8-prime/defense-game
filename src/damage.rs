@@ -10,7 +10,7 @@ use bevy::{
     state::condition::in_state,
 };
 
-use crate::{player::handle_player_attack, state::GameState};
+use crate::state::GameState;
 
 pub fn plugin(app: &mut App) {
     app.add_message::<DamageMessage>();
@@ -19,8 +19,7 @@ pub fn plugin(app: &mut App) {
         Update,
         (apply_damage, handle_deaths)
             .chain()
-            .run_if(in_state(GameState::Playing))
-            .after(handle_player_attack),
+            .run_if(in_state(GameState::Playing)),
     );
 }
 

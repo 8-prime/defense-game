@@ -15,7 +15,6 @@ mod logistics;
 mod menu;
 mod miner;
 mod paths;
-mod player;
 mod state;
 mod towers;
 
@@ -24,7 +23,6 @@ pub fn plugin(app: &mut App) {
         levels::plugin,
         damage::plugin,
         enemies::plugin,
-        player::plugin,
         bullet::plugin,
         state::plugin,
         towers::plugin,
