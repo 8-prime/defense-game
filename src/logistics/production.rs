@@ -2,13 +2,22 @@
 
 use bevy::prelude::*;
 
-use crate::logistics::{
-    items::{Inbox, Outbox, Stack},
-    transport::LogisticsStep,
+use crate::{
+    logistics::{
+        items::{Inbox, Outbox, Stack},
+        transport::LogisticsStep,
+    },
+    state::PhaseState,
 };
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(FixedUpdate, craft.in_set(LogisticsStep::Process));
+    // Nothing is made between phases, so waiting before "Play" gains the player nothing.
+    app.add_systems(
+        FixedUpdate,
+        craft
+            .in_set(LogisticsStep::Process)
+            .run_if(in_state(PhaseState::Active)),
+    );
 }
 
 /// Makes `output` out of `input` once every `ticks` fixed ticks (64 per second).
@@ -62,8 +71,10 @@ fn craft(mut crafters: Query<(&mut Recipe, Option<&mut Inbox>, &mut Outbox)>) {
 
 #[cfg(test)]
 mod tests {
+    use bevy::state::app::StatesPlugin;
+
     use super::*;
-    use crate::logistics::items::ItemKind;
+    use crate::{logistics::items::ItemKind, state::GameState};
 
     fn run(world: &mut World, ticks: u64) {
         let mut schedule = Schedule::default();
@@ -127,5 +138,42 @@ mod tests {
             .push(Stack::new(ItemKind::Ore, 1));
         run(&mut world, 1);
         assert_eq!(outbox_count(&world, factory, ItemKind::LightBullet), 30);
+    }
+
+    #[test]
+    fn crafting_only_runs_during_an_active_phase() {
+        let mut app = App::new();
+        app.add_plugins((
+            StatesPlugin,
+            crate::state::plugin,
+            crate::logistics::transport::plugin,
+            plugin,
+        ));
+        let miner = app
+            .world_mut()
+            .spawn((
+                Recipe::new(None, Stack::new(ItemKind::Ore, 1), 1),
+                Outbox::new(100),
+            ))
+            .id();
+        let ore_after_10_ticks = |app: &mut App| {
+            let world = app.world_mut();
+            world.run_schedule(StateTransition);
+            for _ in 0..10 {
+                world.run_schedule(FixedUpdate);
+            }
+            outbox_count(world, miner, ItemKind::Ore)
+        };
+
+        assert_eq!(ore_after_10_ticks(&mut app), 0, "main menu");
+
+        app.insert_resource(NextState::Pending(GameState::Playing));
+        assert_eq!(ore_after_10_ticks(&mut app), 0, "preparing");
+
+        app.insert_resource(NextState::Pending(PhaseState::Active));
+        assert_eq!(ore_after_10_ticks(&mut app), 10, "active");
+
+        app.insert_resource(NextState::Pending(PhaseState::Preparing));
+        assert_eq!(ore_after_10_ticks(&mut app), 10, "preparing again");
     }
 }
