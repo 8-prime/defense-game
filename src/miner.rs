@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 
 use crate::{
-    grid::{hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
+    grid::{footprint::Footprint, hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
     logistics::{
         items::{ItemKind, Outbox, Stack},
         production::Recipe,
@@ -23,6 +23,9 @@ const MINER_RECIPE: Recipe = Recipe::new(None, Stack::new(ItemKind::Ore, 1), 8);
 /// The chute runs out along local -X and opens on the far edge of the hex next to the centre.
 const PORTS: &[PortDef] = &[PortDef::output(Hex::new(-1, 0), 3)];
 
+/// The centre hex and all six around it.
+const FOOTPRINT_RADIUS: i32 = 1;
+
 pub fn spawn_miner(
     commands: &mut Commands,
     asset_server: &AssetServer,
@@ -34,6 +37,7 @@ pub fn spawn_miner(
         WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("miner.glb"))),
         Transform::from_translation(hex_layout.hex_to_world(origin)),
         Ports::from_defs(PORTS, origin, HexDir(0)),
+        Footprint(origin.range(FOOTPRINT_RADIUS).collect()),
         DespawnOnExit(GameState::Playing),
     ));
 }

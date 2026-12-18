@@ -30,6 +30,7 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "turret.glb",
                 icon_path: "ui/turret.png",
+                footprint: &[Hex::ZERO],
                 // Feed chute on the back edge.
                 ports: const { &[PortDef::input(Hex::ZERO, 3)] },
             },
@@ -40,6 +41,7 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "scrapper.glb",
                 icon_path: "ui/scrapper.png",
+                footprint: const { &[Hex::ZERO, Hex::new(1, -1), Hex::new(1, 0)] },
                 // One intake on the outer edge of each of its three hexes.
                 ports: const {
                     &[
@@ -56,6 +58,7 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "conveyor_straight.glb",
                 icon_path: "ui/conveyor.png",
+                footprint: &[Hex::ZERO],
                 // The straight piece runs along its local X axis; rotating it on
                 // placement rotates both ends with it.
                 ports: const { &[PortDef::belt(Hex::ZERO, 3), PortDef::belt(Hex::ZERO, 0)] },
@@ -67,6 +70,7 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "splitter.glb",
                 icon_path: "ui/splitter.png",
+                footprint: &[Hex::ZERO],
                 ports: const {
                     &[
                         PortDef::input(Hex::ZERO, 3),
@@ -85,6 +89,7 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "merger.glb",
                 icon_path: "ui/merger.png",
+                footprint: &[Hex::ZERO],
                 ports: const {
                     &[
                         PortDef::output(Hex::ZERO, 0),
@@ -103,6 +108,7 @@ impl TowerType {
                 scale: 1.0,
                 scene_path: "light_bullet_factory.glb",
                 icon_path: "ui/light_bullet_factory.png",
+                footprint: const { &[Hex::ZERO, Hex::new(1, 0)] },
                 // Spans the origin hex and its HexDir(0) neighbour; flows along that axis.
                 ports: const {
                     &[
@@ -122,6 +128,8 @@ pub struct TowerDefinition {
     pub scale: f32,
     pub scene_path: &'static str,
     pub icon_path: &'static str,
+    /// Every hex the building covers, relative to the origin hex at rotation `HexDir(0)`.
+    pub footprint: &'static [Hex],
     /// Item ports, relative to the origin hex at rotation `HexDir(0)`.
     pub ports: &'static [PortDef],
 }

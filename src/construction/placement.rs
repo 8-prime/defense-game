@@ -6,7 +6,7 @@ use bevy::{
 use crate::{
     construction::ui::ConstructionUi,
     currency::Currency,
-    grid::{hex_dir::HexDir, hex_layout::HexLayout},
+    grid::{Grid, footprint::Footprint, hex_dir::HexDir, hex_layout::HexLayout},
     state::GameState,
     towers::{self, TowerAssets, tower_type::TowerType},
 };
@@ -133,6 +133,7 @@ pub fn handle_placement(
     mut currency: ResMut<Currency>,
     construction_ui: Single<&Hovered, With<ConstructionUi>>,
     hex_layout: Res<HexLayout>,
+    grid: Res<Grid>,
 ) {
     if construction_ui.0 {
         return;
@@ -153,6 +154,13 @@ pub fn handle_placement(
     let tower_type = active.tower_type;
     let angle = active.angle;
     let def = tower_type.define();
+    let origin = hex_layout.world_to_hex(transform.translation);
+
+    // Blocked: keep the preview so the player can pick another spot.
+    if !grid.fits(&Footprint::placed(def.footprint, origin, angle)) {
+        return;
+    }
+
     if !currency.try_spend(def.price) {
         return;
     }
@@ -162,7 +170,7 @@ pub fn handle_placement(
     towers::spawn_tower(
         &mut commands,
         tower_type,
-        hex_layout.world_to_hex(transform.translation),
+        origin,
         angle,
         &hex_layout,
         &tower_assets,

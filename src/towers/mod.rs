@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 
 use crate::{
-    grid::{hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
+    grid::{footprint::Footprint, hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
     state::GameState,
     towers::{
         components::{Conveyor, LightBulletFactory, Merger, Splitter},
@@ -87,9 +87,10 @@ pub fn spawn_tower(
     };
 
     if let Some(entity) = spawned {
-        commands
-            .entity(entity)
-            .insert(Ports::from_defs(definition.ports, origin, angle));
+        commands.entity(entity).insert((
+            Ports::from_defs(definition.ports, origin, angle),
+            Footprint::placed(definition.footprint, origin, angle),
+        ));
     }
 }
 

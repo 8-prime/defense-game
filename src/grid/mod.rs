@@ -3,12 +3,14 @@ use std::{collections::HashMap, f32::consts::FRAC_PI_2};
 
 use crate::{
     grid::{
+        footprint::Footprint,
         hex::{HEX_SIZE, Hex},
         hex_layout::HexLayout,
     },
     state::GameState,
 };
 
+pub mod footprint;
 pub mod hex;
 pub mod hex_dir;
 pub mod hex_layout;
@@ -37,6 +39,11 @@ impl Grid {
             && self.terrain.get(&hex) == Some(&Terrain::Buildable)
             && !self.occupant.contains_key(&hex)
     }
+
+    /// Whether every hex of `footprint` is free to build on.
+    pub fn fits(&self, footprint: &Footprint) -> bool {
+        footprint.0.iter().all(|&hex| self.is_free(hex))
+    }
 }
 
 pub fn plugin(app: &mut App) {
@@ -49,6 +56,7 @@ pub fn plugin(app: &mut App) {
     for hex in Hex::ZERO.range(RADIUS) {
         grid.terrain.insert(hex, Terrain::Buildable);
     }
+    footprint::plugin(app);
     app.insert_resource(HexLayout { size: HEX_SIZE })
         .insert_resource(grid)
         .add_systems(OnEnter(GameState::Playing), spawn_ground_tiles);
