@@ -4,6 +4,7 @@ use bevy::prelude::*;
 
 use crate::{
     grid::{footprint::Footprint, hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
+    lighting::miner_light,
     logistics::{
         items::{ItemKind, Outbox, Stack},
         production::Recipe,
@@ -32,14 +33,16 @@ pub fn spawn_miner(
     origin: Hex,
     hex_layout: &HexLayout,
 ) {
-    commands.spawn((
-        Miner,
-        WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("miner.glb"))),
-        Transform::from_translation(hex_layout.hex_to_world(origin)),
-        Ports::from_defs(PORTS, origin, HexDir(0)),
-        Footprint(origin.range(FOOTPRINT_RADIUS).collect()),
-        DespawnOnExit(GameState::Playing),
-    ));
+    commands
+        .spawn((
+            Miner,
+            WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("miner.glb"))),
+            Transform::from_translation(hex_layout.hex_to_world(origin)),
+            Ports::from_defs(PORTS, origin, HexDir(0)),
+            Footprint(origin.range(FOOTPRINT_RADIUS).collect()),
+            DespawnOnExit(GameState::Playing),
+        ))
+        .with_child(miner_light());
 }
 
 #[cfg(test)]

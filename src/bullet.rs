@@ -1,19 +1,26 @@
+use std::f32::consts::FRAC_PI_2;
+
 use bevy::{
     app::{App, Update},
-    asset::AssetServer,
+    asset::{AssetServer, Assets},
     camera::primitives::Aabb,
+    color::{Color, LinearRgba},
     ecs::{
         component::Component,
         entity::Entity,
         message::MessageWriter,
         query::With,
         schedule::IntoScheduleConfigs,
-        system::{Commands, Query, Res},
+        system::{Commands, Query, Res, ResMut},
     },
     gltf::GltfAssetLabel,
+    light::NotShadowCaster,
     math::Vec3,
+    mesh::ConeAnchor,
     prelude::{
-        FixedUpdate, Handle, Mesh, Mesh3d, MeshMaterial3d, Resource, StandardMaterial, Startup,
+        AlphaMode, ButtonInput, Cone, FixedUpdate, Handle, KeyCode, Mesh, Mesh3d, MeshBuilder,
+        MeshMaterial3d, Meshable, PointLight, Quat, Resource, StandardMaterial, Startup, default,
+        resource_changed,
     },
     shape::IntersectsVolume,
     state::{condition::in_state, state_scoped::DespawnOnExit},
@@ -29,7 +36,16 @@ use crate::{
 };
 
 pub fn plugin(app: &mut App) {
+    app.init_resource::<BulletGlow>();
     app.add_systems(Startup, load_bullet_assets);
+    app.add_systems(
+        Update,
+        (
+            toggle_bullet_glow,
+            apply_bullet_glow.run_if(resource_changed::<BulletGlow>),
+        )
+            .chain(),
+    );
     // Bullets move once per fixed tick, the same clock turrets fire on, so the
     // spacing turrets give a burst stays exact however many ticks a frame runs.
     app.add_systems(
@@ -44,16 +60,73 @@ pub fn plugin(app: &mut App) {
     );
 }
 
-/// The one mesh and material every bullet shares.
+/// The meshes and materials all bullets share.
 ///
-/// Sharing the same handles lets Bevy draw all bullets as one instanced batch.
+/// Sharing the same handles lets Bevy draw all bullets as one instanced batch,
+/// and all tracer trails as another.
 #[derive(Resource)]
 pub struct BulletAssets {
     mesh: Handle<Mesh>,
     material: Handle<StandardMaterial>,
+    tracer_material: Handle<StandardMaterial>,
+    trail_mesh: Handle<Mesh>,
+    trail_material: Handle<StandardMaterial>,
 }
 
-fn load_bullet_assets(mut commands: Commands, asset_server: Res<AssetServer>) {
+/// Length of the streak behind a tracer, in world units.
+const TRAIL_LENGTH: f32 = 2.4;
+const TRAIL_RADIUS: f32 = 0.045;
+/// The light a tracer casts on its surroundings.
+const TRACER_COLOR: Color = Color::srgb(1.0, 0.12, 0.05);
+/// How the tracer itself looks. Values above 1 bloom.
+const TRACER_GLOW: LinearRgba = LinearRgba::rgb(4.0, 0.06, 0.015);
+/// Glow of the bullets between tracers, if they have any (see [`BulletGlow`]).
+const BULLET_GLOW: LinearRgba = LinearRgba::rgb(1.2, 0.03, 0.01);
+/// Light a tracer gives off, in lumens.
+const TRACER_INTENSITY: f32 = 22_000.0;
+/// Keep this short: what costs is how many lights overlap, not how many there are.
+const TRACER_RANGE: f32 = 3.5;
+
+/// Which bullets glow. Two looks to compare while playing, switched with Ctrl+B.
+#[derive(Resource, Default, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BulletGlow {
+    /// Only tracers; the bullets between them are plain brass that shows up
+    /// where light falls on it.
+    #[default]
+    TracersOnly,
+    /// Every bullet, tracers brightest.
+    All,
+}
+
+fn toggle_bullet_glow(keyboard: Res<ButtonInput<KeyCode>>, mut glow: ResMut<BulletGlow>) {
+    if keyboard.pressed(KeyCode::ControlLeft) && keyboard.just_pressed(KeyCode::KeyB) {
+        *glow = match *glow {
+            BulletGlow::TracersOnly => BulletGlow::All,
+            BulletGlow::All => BulletGlow::TracersOnly,
+        };
+    }
+}
+
+/// Changes the one material all normal bullets share, so it also affects those in flight.
+fn apply_bullet_glow(
+    glow: Res<BulletGlow>,
+    assets: Res<BulletAssets>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    if let Some(mut material) = materials.get_mut(&assets.material) {
+        material.emissive = match *glow {
+            BulletGlow::TracersOnly => LinearRgba::BLACK,
+            BulletGlow::All => BULLET_GLOW,
+        };
+    }
+}
+
+fn load_bullet_assets(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
     commands.insert_resource(BulletAssets {
         // Only the mesh, not the scene: rotation and scale are applied in Blender,
         // so the vertices are already in the bullet's own space.
@@ -64,10 +137,54 @@ fn load_bullet_assets(mut commands: Commands, asset_server: Res<AssetServer>) {
             }
             .from_asset("bullet.glb"),
         ),
-        // `Material0` is the renderer-neutral glTF material; `/std` is the
-        // `StandardMaterial` Bevy builds from it.
-        material: asset_server.load("bullet.glb#Material0/std"),
+        // Its glow is set by `apply_bullet_glow`.
+        material: materials.add(StandardMaterial {
+            base_color: Color::srgb(0.85, 0.6, 0.22),
+            metallic: 0.6,
+            perceptual_roughness: 0.45,
+            ..default()
+        }),
+        // Bright enough to bloom, but the light it casts is a separate point light.
+        tracer_material: materials.add(StandardMaterial {
+            base_color: Color::BLACK,
+            emissive: TRACER_GLOW,
+            ..default()
+        }),
+        trail_mesh: meshes.add(trail_mesh()),
+        // Added on top of whatever is behind it, so black is invisible.
+        trail_material: materials.add(StandardMaterial {
+            base_color: TRACER_GLOW.into(),
+            unlit: true,
+            alpha_mode: AlphaMode::Add,
+            ..default()
+        }),
     });
+}
+
+/// A streak that starts at the origin and thins and fades out along +Z, which is
+/// behind a bullet flying forward.
+fn trail_mesh() -> Mesh {
+    let mesh = Cone {
+        radius: TRAIL_RADIUS,
+        height: TRAIL_LENGTH,
+    }
+    .mesh()
+    .resolution(6)
+    .anchor(ConeAnchor::Base)
+    .build()
+    .rotated_by(Quat::from_rotation_x(FRAC_PI_2));
+
+    let colors: Vec<[f32; 4]> = mesh
+        .attribute(Mesh::ATTRIBUTE_POSITION)
+        .and_then(|positions| positions.as_float3())
+        .unwrap_or_default()
+        .iter()
+        .map(|[_, _, z]| {
+            let strength = 1.0 - z / TRAIL_LENGTH;
+            [strength, strength, strength, 1.0]
+        })
+        .collect();
+    mesh.with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
 }
 
 #[derive(Component)]
@@ -77,8 +194,8 @@ pub struct Bullet {
     pub damage: f32,
 }
 
-/// How long a bullet lives before it is despawned, hit or not.
-const BULLET_TTL_SECS: f32 = 3.0;
+/// How far a bullet flies before it is despawned, in world units.
+const BULLET_RANGE: f32 = 30.0;
 
 /// Time left until the entity is despawned.
 #[derive(Component)]
@@ -145,7 +262,9 @@ fn bullet_damage(
     }
 }
 
-/// Spawns a bullet as a single entity (no scene, no children).
+/// Spawns a bullet as a single entity (no scene).
+///
+/// A `tracer` also casts light and drags a glowing trail, which is a child entity.
 pub fn spawn_bullet(
     commands: &mut Commands,
     assets: &BulletAssets,
@@ -154,6 +273,7 @@ pub fn spawn_bullet(
     speed: f32,
     damage: f32,
     size: f32,
+    tracer: bool,
 ) {
     let target_transform = Transform::from_translation(position)
         .with_scale(Vec3::splat(size))
@@ -161,13 +281,36 @@ pub fn spawn_bullet(
 
     let mut bullet = commands.spawn((
         Bullet { dir, speed, damage },
-        Ttl::from_secs(BULLET_TTL_SECS),
+        Ttl::from_secs(BULLET_RANGE / speed),
         Mesh3d(assets.mesh.clone()),
-        MeshMaterial3d(assets.material.clone()),
+        MeshMaterial3d(if tracer {
+            assets.tracer_material.clone()
+        } else {
+            assets.material.clone()
+        }),
+        // Something that glows has no business casting a shadow.
+        NotShadowCaster,
         DespawnOnExit(GameState::Playing),
         target_transform,
     ));
     // The mesh's own bounds (the `Aabb` Bevy computes for it) are the hitbox.
     let id = bullet.id();
     bullet.insert(Hitbox(id));
+
+    if tracer {
+        bullet
+            .insert(PointLight {
+                color: TRACER_COLOR,
+                intensity: TRACER_INTENSITY,
+                range: TRACER_RANGE,
+                ..default()
+            })
+            .with_child((
+                Mesh3d(assets.trail_mesh.clone()),
+                MeshMaterial3d(assets.trail_material.clone()),
+                NotShadowCaster,
+                // The trail is measured in world units; undo the bullet's scale.
+                Transform::from_scale(Vec3::splat(1.0 / size)),
+            ));
+    }
 }

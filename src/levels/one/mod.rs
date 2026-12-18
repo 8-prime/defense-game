@@ -63,14 +63,4 @@ pub fn spawn_level(
     hex_layout: Res<HexLayout>,
 ) {
     spawn_miner(&mut commands, &asset_server, Hex::ZERO, &hex_layout);
-
-    // Lighting
-    commands.spawn((
-        DirectionalLight {
-            illuminance: 15_000.0,
-            ..default()
-        },
-        Transform::from_xyz(50.0, 100.0, 50.0).looking_at(Vec3::ZERO, Vec3::Y),
-        DespawnOnExit(GameState::Playing),
-    ));
 }
