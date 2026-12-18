@@ -6,16 +6,18 @@ use crate::{
     grid::{footprint::Footprint, hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
     state::GameState,
     towers::{
-        components::{Conveyor, LightBulletFactory, Merger, Splitter},
-        ports::Ports,
-        scrapper::Scrapper,
-        tower_type::TowerType,
+        conveyor::Conveyor, light_bullet_factory::LightBulletFactory, merger::Merger, ports::Ports,
+        scrapper::Scrapper, splitter::Splitter, tower_type::TowerType,
     },
 };
 
-pub mod components;
+mod conveyor;
+mod light_bullet_factory;
+pub mod merger;
+pub mod miner;
 pub mod ports;
 mod scrapper;
+pub mod splitter;
 pub mod tower_type;
 mod turret;
 
@@ -113,4 +115,30 @@ fn spawn_structure(
         ))
         .id();
     Some(entity)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logistics::items::{Inbox, ItemKind, Outbox};
+
+    #[test]
+    fn spawning_a_marker_brings_its_item_buffers() {
+        let mut world = World::new();
+        let factory = world.spawn(LightBulletFactory).id();
+        let scrapper = world.spawn(Scrapper).id();
+        let conveyor = world.spawn(Conveyor).id();
+
+        let inbox = world.get::<Inbox>(factory).unwrap();
+        assert!(inbox.room_for(ItemKind::Ore) > 0);
+        assert_eq!(inbox.room_for(ItemKind::LightBullet), 0);
+        assert!(world.get::<Outbox>(factory).is_some());
+
+        assert!(world.get::<Inbox>(scrapper).is_some());
+        assert!(world.get::<Outbox>(scrapper).is_none());
+
+        // Conveyor pieces hold nothing; their line carries the items.
+        assert!(world.get::<Inbox>(conveyor).is_none());
+        assert!(world.get::<Outbox>(conveyor).is_none());
+    }
 }

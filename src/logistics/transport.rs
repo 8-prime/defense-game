@@ -19,7 +19,7 @@ use crate::{
         lines::{ConveyorLine, IncomingLines, OutgoingLines},
     },
     state::GameState,
-    towers::components::{Merger, Splitter},
+    towers::{merger::Merger, splitter::Splitter},
 };
 
 pub fn plugin(app: &mut App) {

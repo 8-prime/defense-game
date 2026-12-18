@@ -17,7 +17,7 @@ use crate::{
 #[require(Outbox = Outbox::new(500), Recipe = MINER_RECIPE)]
 pub struct Miner;
 
-/// 1 ore every 16 ticks: 4 per second.
+/// 1 ore every 8 ticks: 8 per second.
 const MINER_RECIPE: Recipe = Recipe::new(None, Stack::new(ItemKind::Ore, 1), 8);
 
 /// The chute runs out along local -X and opens on the far edge of the hex next to the centre.

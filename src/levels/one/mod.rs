@@ -4,9 +4,9 @@ use crate::{
     enemies::{SpawnEnemyMessage, spawn_enemy},
     grid::{hex::Hex, hex_layout::HexLayout},
     levels::{one::phases::get_phases, path::enemy_path, phase::LevelPhases},
-    miner::spawn_miner,
     paths::Paths,
     state::GameState,
+    towers::miner::spawn_miner,
 };
 
 mod phases;

@@ -13,7 +13,6 @@ mod hitbox;
 mod levels;
 mod logistics;
 mod menu;
-mod miner;
 mod paths;
 mod state;
 mod towers;
