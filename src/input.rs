@@ -91,9 +91,10 @@ mod tests {
 
     use super::*;
     use crate::{
-        construction::{placement::TowerPreview, ui::TowerButton},
+        construction::placement::TowerPreview,
         currency::Currency,
         grid::Grid,
+        hud::{build_menu::TowerButton, theme},
         levels::phase::StartPhaseButton,
         state::InteractionMode,
         towers::tower_type::TowerType,
@@ -204,6 +205,18 @@ mod tests {
             *self.0.world().resource::<State<InteractionMode>>().get()
         }
 
+        /// The towers whose button is marked as selected.
+        fn marked_buttons(&mut self) -> Vec<TowerType> {
+            let marked = BorderColor::all(theme::ACCENT);
+            let world = self.0.world_mut();
+            world
+                .query::<(&TowerButton, &BorderColor)>()
+                .iter(world)
+                .filter(|(_, border)| **border == marked)
+                .map(|(button, _)| button.0)
+                .collect()
+        }
+
         fn previews(&mut self) -> usize {
             let world = self.0.world_mut();
             world.query::<&TowerPreview>().iter(world).count()
@@ -239,34 +252,41 @@ mod tests {
             (InteractionMode::Placing, 1)
         );
         assert!(!game.occupied(spot));
+        let before = game.currency();
         game.click_hex(spot);
         assert!(game.occupied(spot));
-        assert_eq!(game.currency(), 96);
+        let after = game.currency();
+        assert_eq!(after, before - TowerType::Turret.define().price);
         assert_eq!((game.mode(), game.previews()), (InteractionMode::Normal, 0));
 
         // A blocked spot keeps the placement going and costs nothing.
         game.pick(TowerType::Turret);
         game.click_hex(spot);
-        assert_eq!(game.currency(), 96);
+        assert_eq!(game.currency(), after);
         assert_eq!(
             (game.mode(), game.previews()),
             (InteractionMode::Placing, 1)
         );
 
         // Picking another tower swaps the preview, picking it again cancels.
+        assert_eq!(game.marked_buttons(), [TowerType::Turret]);
         game.pick(TowerType::Conveyor);
+        assert_eq!(game.marked_buttons(), [TowerType::Conveyor]);
         assert_eq!(
             (game.mode(), game.previews()),
             (InteractionMode::Placing, 1)
         );
         game.pick(TowerType::Conveyor);
         assert_eq!((game.mode(), game.previews()), (InteractionMode::Normal, 0));
+        assert_eq!(game.marked_buttons(), []);
 
-        // The bar between two buttons is UI: nothing is built behind it.
+        // The gap between two buttons is UI: nothing is built behind it.
         game.pick(TowerType::Conveyor);
         let occupied = game.0.world().resource::<Grid>().occupant.len();
-        let bar = Vec2::new(40.0, game.button(TowerType::Turret).y);
-        game.click(bar);
+        let gap = game
+            .button(TowerType::Turret)
+            .midpoint(game.button(TowerType::Scrapper));
+        game.click(gap);
         assert_eq!(game.0.world().resource::<Grid>().occupant.len(), occupied);
         assert_eq!(game.mode(), InteractionMode::Placing);
 

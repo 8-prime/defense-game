@@ -25,7 +25,7 @@ impl TowerType {
         match self {
             TowerType::Turret => TowerDefinition {
                 name: "Turret",
-                price: 4,
+                price: 10,
                 range: 10.0,
                 scale: 1.0,
                 scene_path: "turret.glb",

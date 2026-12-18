@@ -2,11 +2,8 @@ use bevy::prelude::*;
 
 use crate::{logistics::items::ItemKind, state::GameState};
 
-mod ui;
-
 pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(GameState::Playing), setup_currency);
-    ui::plugin(app);
 }
 
 pub fn setup_currency(mut commands: Commands) {
@@ -19,7 +16,7 @@ pub struct Currency(pub u64);
 
 impl Default for Currency {
     fn default() -> Self {
-        Self(100)
+        Self(50)
     }
 }
 
@@ -41,7 +38,7 @@ impl Currency {
     pub fn worth(item: ItemKind) -> u64 {
         match item {
             ItemKind::Ore => 1,
-            ItemKind::LightBullet => 2,
+            ItemKind::LightBullet => 1,
         }
     }
 }
