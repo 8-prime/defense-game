@@ -1,13 +1,10 @@
-use bevy::{
-    input::mouse::AccumulatedMouseScroll, picking::hover::Hovered, prelude::*,
-    window::PrimaryWindow,
-};
+use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
 
 use crate::{
-    construction::ui::ConstructionUi,
     currency::Currency,
     grid::{Grid, footprint::Footprint, hex_dir::HexDir, hex_layout::HexLayout},
-    state::GameState,
+    input::{CursorHex, WorldPress, update_cursor_hex},
+    state::InteractionMode,
     towers::{self, TowerAssets, tower_type::TowerType},
 };
 
@@ -15,12 +12,16 @@ pub fn plugin(app: &mut App) {
     app.insert_resource(PlacementState { active: None });
     app.add_systems(
         Update,
-        (rotate_placement, update_placement, handle_placement)
-            .run_if(in_state(GameState::Playing))
-            .chain(),
+        (rotate_placement, update_placement)
+            .chain()
+            .after(update_cursor_hex)
+            .run_if(in_state(InteractionMode::Placing)),
     );
+    app.add_systems(OnExit(InteractionMode::Placing), clear_placement);
+    app.add_observer(place_on_press.run_if(in_state(InteractionMode::Placing)));
 }
 
+/// Only holds a placement during [`InteractionMode::Placing`].
 #[derive(Resource)]
 pub struct PlacementState {
     pub active: Option<ActivePlacement>,
@@ -36,25 +37,28 @@ pub struct ActivePlacement {
 #[derive(Component)]
 pub struct TowerPreview;
 
-pub fn stop_placement(commands: &mut Commands, placement: &mut PlacementState) {
+/// Removes the preview however placing ended: built, cancelled or the level was left.
+fn clear_placement(mut commands: Commands, mut placement: ResMut<PlacementState>) {
     if let Some(active) = placement.active.take() {
         commands.entity(active.preview_entity).despawn();
     }
 }
 
+/// Starts placing `tower_type`, replacing the tower that was being placed, if any.
 pub fn begin_placement(
     commands: &mut Commands,
     placement: &mut PlacementState,
+    mode: &mut NextState<InteractionMode>,
     assets: &TowerAssets,
     tower_type: TowerType,
 ) {
+    let Some(visuals) = assets.towers.get(&tower_type) else {
+        return;
+    };
+
     if let Some(previous) = placement.active.take() {
         commands.entity(previous.preview_entity).despawn();
     }
-
-    let Some(visuals) = &assets.towers.get(&tower_type) else {
-        return;
-    };
 
     let preview_entity = commands
         .spawn((
@@ -69,7 +73,9 @@ pub fn begin_placement(
         tower_type,
         preview_entity,
         angle: HexDir::default(),
-    })
+    });
+    // Not `set`: when already placing, that would run `clear_placement` on the new preview.
+    mode.set_if_different(InteractionMode::Placing);
 }
 
 /// Rotates the active placement by one hex side per scrolled frame.
@@ -92,9 +98,8 @@ pub fn rotate_placement(
 
 pub fn update_placement(
     placement: Res<PlacementState>,
+    cursor_hex: Res<CursorHex>,
     mut transforms: Query<&mut Transform, With<TowerPreview>>,
-    window: Single<&Window, With<PrimaryWindow>>,
-    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
     hex_layout: Res<HexLayout>,
 ) {
     let Some(active) = &placement.active else {
@@ -105,59 +110,30 @@ pub fn update_placement(
         return;
     };
 
-    let Some(cursor) = window.cursor_position() else {
-        return;
-    };
-
-    let (camera, camera_transform) = *camera;
-
-    let Ok(ray) = camera.viewport_to_world(camera_transform, cursor) else {
-        return;
-    };
-
-    let Some(position) = ray.plane_intersection_point(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))
-    else {
-        return;
-    };
-
-    transform.translation = hex_layout.hex_to_world(hex_layout.world_to_hex(position));
     transform.rotation = active.angle.to_rotation();
+    if let Some(hex) = cursor_hex.0 {
+        transform.translation = hex_layout.hex_to_world(hex);
+    }
 }
 
-pub fn handle_placement(
+fn place_on_press(
+    press: On<WorldPress>,
     mut commands: Commands,
-    mouse: Res<ButtonInput<MouseButton>>,
-    mut placement: ResMut<PlacementState>,
-    transforms: Query<&Transform, With<TowerPreview>>,
+    placement: Res<PlacementState>,
+    mut mode: ResMut<NextState<InteractionMode>>,
     tower_assets: Res<TowerAssets>,
     mut currency: ResMut<Currency>,
-    construction_ui: Single<&Hovered, With<ConstructionUi>>,
     hex_layout: Res<HexLayout>,
     grid: Res<Grid>,
 ) {
-    if construction_ui.0 {
-        return;
-    }
-
     let Some(active) = &placement.active else {
         return;
     };
 
-    let Ok(transform) = transforms.get(active.preview_entity) else {
-        return;
-    };
-
-    if !mouse.just_pressed(MouseButton::Left) {
-        return;
-    }
-
-    let tower_type = active.tower_type;
-    let angle = active.angle;
-    let def = tower_type.define();
-    let origin = hex_layout.world_to_hex(transform.translation);
+    let def = active.tower_type.define();
 
     // Blocked: keep the preview so the player can pick another spot.
-    if !grid.fits(&Footprint::placed(def.footprint, origin, angle)) {
+    if !grid.fits(&Footprint::placed(def.footprint, press.hex, active.angle)) {
         return;
     }
 
@@ -165,14 +141,13 @@ pub fn handle_placement(
         return;
     }
 
-    stop_placement(&mut commands, &mut placement);
-
     towers::spawn_tower(
         &mut commands,
-        tower_type,
-        origin,
-        angle,
+        active.tower_type,
+        press.hex,
+        active.angle,
         &hex_layout,
         &tower_assets,
     );
+    mode.set(InteractionMode::Normal);
 }

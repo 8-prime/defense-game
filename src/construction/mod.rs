@@ -1,8 +1,8 @@
 use bevy::prelude::*;
 
 mod hex;
-mod placement;
-mod ui;
+pub mod placement;
+pub mod ui;
 
 pub fn plugin(app: &mut App) {
     ui::plugin(app);

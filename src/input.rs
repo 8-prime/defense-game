@@ -1,0 +1,292 @@
+//! Turns pointer input into presses and positions on the hex grid.
+//!
+//! Nothing in here knows what a press is for. Each feature observes [`WorldPress`]
+//! itself and uses [`InteractionMode`](crate::state::InteractionMode) to decide
+//! whether the press is meant for it.
+
+use bevy::{prelude::*, window::PrimaryWindow};
+
+use crate::{
+    grid::{hex::Hex, hex_layout::HexLayout},
+    state::GameState,
+};
+
+pub fn plugin(app: &mut App) {
+    app.insert_resource(CursorHex(None));
+    app.add_systems(
+        Update,
+        update_cursor_hex.run_if(in_state(GameState::Playing)),
+    );
+    app.add_observer(press_world.run_if(in_state(GameState::Playing)));
+}
+
+/// The primary button was pressed on the world, with no UI in the way.
+#[derive(Event, Clone, Copy, Debug)]
+pub struct WorldPress {
+    pub hex: Hex,
+}
+
+/// The hex under the cursor. `None` while the cursor is outside the window.
+#[derive(Resource)]
+pub struct CursorHex(pub Option<Hex>);
+
+/// The hex shown at `position` in the window. It may lie outside the grid.
+fn hex_at(
+    position: Vec2,
+    camera: &Camera,
+    camera_transform: &GlobalTransform,
+    layout: &HexLayout,
+) -> Option<Hex> {
+    let ray = camera.viewport_to_world(camera_transform, position).ok()?;
+    let ground = ray.plane_intersection_point(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))?;
+    Some(layout.world_to_hex(ground))
+}
+
+pub fn update_cursor_hex(
+    window: Single<&Window, With<PrimaryWindow>>,
+    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    layout: Res<HexLayout>,
+    mut cursor_hex: ResMut<CursorHex>,
+) {
+    let (camera, camera_transform) = *camera;
+    cursor_hex.0 = window
+        .cursor_position()
+        .and_then(|cursor| hex_at(cursor, camera, camera_transform, &layout));
+}
+
+/// Triggers a [`WorldPress`] for presses that hit the window itself.
+///
+/// Picking only targets the window when no UI is in front of it. Presses on UI still
+/// bubble up to the window, so it is the original target that has to be the window.
+fn press_world(
+    press: On<PointerPress>,
+    windows: Query<(), With<PrimaryWindow>>,
+    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    layout: Res<HexLayout>,
+    mut commands: Commands,
+) {
+    if press.button != PointerButton::Primary || !windows.contains(press.original_event_target()) {
+        return;
+    }
+
+    let (camera, camera_transform) = *camera;
+    if let Some(hex) = hex_at(press.pointer.position, camera, camera_transform, &layout) {
+        commands.trigger(WorldPress { hex });
+    }
+}
+
+/// Runs the whole game without a window or GPU and clicks on it with a simulated mouse.
+#[cfg(test)]
+mod tests {
+    use bevy::{
+        input::{ButtonState, mouse::MouseButtonInput},
+        render::{
+            RenderPlugin,
+            settings::{Backends, RenderCreation, WgpuSettings},
+        },
+        ui::UiGlobalTransform,
+        window::WindowEvent,
+        winit::WinitPlugin,
+    };
+
+    use super::*;
+    use crate::{
+        construction::{placement::TowerPreview, ui::TowerButton},
+        currency::Currency,
+        grid::Grid,
+        levels::phase::StartPhaseButton,
+        state::InteractionMode,
+        towers::tower_type::TowerType,
+    };
+
+    struct Game(App);
+
+    impl Game {
+        /// A game that just entered `Playing`.
+        fn start() -> Self {
+            let mut app = App::new();
+            app.add_plugins(
+                DefaultPlugins
+                    .set(RenderPlugin {
+                        render_creation: RenderCreation::Automatic(Box::new(WgpuSettings {
+                            backends: None::<Backends>,
+                            ..default()
+                        })),
+                        ..default()
+                    })
+                    .disable::<WinitPlugin>()
+                    .disable::<bevy::log::LogPlugin>()
+                    .disable::<bevy::audio::AudioPlugin>(),
+            );
+            // No audio device is needed, but the game still loads sounds.
+            app.init_asset::<AudioSource>();
+            app.add_plugins(crate::plugin);
+            app.finish();
+            app.cleanup();
+            let mut game = Self(app);
+            game.run(2);
+            game.set_state(GameState::Playing);
+            game
+        }
+
+        fn run(&mut self, frames: usize) {
+            for _ in 0..frames {
+                self.0.update();
+            }
+        }
+
+        fn set_state(&mut self, state: GameState) {
+            self.0
+                .world_mut()
+                .resource_mut::<NextState<GameState>>()
+                .set(state);
+            self.run(3);
+        }
+
+        fn click(&mut self, position: Vec2) {
+            let world = self.0.world_mut();
+            let (window, mut settings) = world
+                .query_filtered::<(Entity, &mut Window), With<PrimaryWindow>>()
+                .single_mut(world)
+                .unwrap();
+            settings.set_cursor_position(Some(position));
+            world.write_message(WindowEvent::from(CursorMoved {
+                window,
+                position,
+                delta: None,
+            }));
+            self.run(2);
+            for state in [ButtonState::Pressed, ButtonState::Released] {
+                self.0
+                    .world_mut()
+                    .write_message(WindowEvent::from(MouseButtonInput {
+                        button: MouseButton::Left,
+                        state,
+                        window,
+                    }));
+                self.run(1);
+            }
+            self.run(1);
+        }
+
+        fn hex_position(&mut self, hex: Hex) -> Vec2 {
+            let world = self.0.world_mut();
+            let ground = world.resource::<HexLayout>().hex_to_world(hex);
+            let (camera, transform) = world
+                .query_filtered::<(&Camera, &GlobalTransform), With<Camera3d>>()
+                .single(world)
+                .unwrap();
+            camera.world_to_viewport(transform, ground).unwrap()
+        }
+
+        fn click_hex(&mut self, hex: Hex) {
+            let position = self.hex_position(hex);
+            self.click(position);
+        }
+
+        fn button(&mut self, tower: TowerType) -> Vec2 {
+            let world = self.0.world_mut();
+            world
+                .query::<(&TowerButton, &UiGlobalTransform)>()
+                .iter(world)
+                .find(|(button, _)| button.0 == tower)
+                .unwrap()
+                .1
+                .translation
+        }
+
+        fn pick(&mut self, tower: TowerType) {
+            let position = self.button(tower);
+            self.click(position);
+        }
+
+        fn mode(&self) -> InteractionMode {
+            *self.0.world().resource::<State<InteractionMode>>().get()
+        }
+
+        fn previews(&mut self) -> usize {
+            let world = self.0.world_mut();
+            world.query::<&TowerPreview>().iter(world).count()
+        }
+
+        fn occupied(&self, hex: Hex) -> bool {
+            self.0
+                .world()
+                .resource::<Grid>()
+                .occupant
+                .contains_key(&hex)
+        }
+
+        fn currency(&self) -> u64 {
+            self.0.world().resource::<Currency>().0
+        }
+    }
+
+    #[test]
+    fn clicks_reach_the_game_through_real_picking() {
+        let mut game = Game::start();
+        assert_eq!(game.mode(), InteractionMode::Normal);
+
+        // Nothing is built without a picked tower.
+        let spot = Hex::new(4, 0);
+        game.click_hex(spot);
+        assert!(!game.occupied(spot));
+
+        // Pick, then build.
+        game.pick(TowerType::Turret);
+        assert_eq!(
+            (game.mode(), game.previews()),
+            (InteractionMode::Placing, 1)
+        );
+        assert!(!game.occupied(spot));
+        game.click_hex(spot);
+        assert!(game.occupied(spot));
+        assert_eq!(game.currency(), 96);
+        assert_eq!((game.mode(), game.previews()), (InteractionMode::Normal, 0));
+
+        // A blocked spot keeps the placement going and costs nothing.
+        game.pick(TowerType::Turret);
+        game.click_hex(spot);
+        assert_eq!(game.currency(), 96);
+        assert_eq!(
+            (game.mode(), game.previews()),
+            (InteractionMode::Placing, 1)
+        );
+
+        // Picking another tower swaps the preview, picking it again cancels.
+        game.pick(TowerType::Conveyor);
+        assert_eq!(
+            (game.mode(), game.previews()),
+            (InteractionMode::Placing, 1)
+        );
+        game.pick(TowerType::Conveyor);
+        assert_eq!((game.mode(), game.previews()), (InteractionMode::Normal, 0));
+
+        // The bar between two buttons is UI: nothing is built behind it.
+        game.pick(TowerType::Conveyor);
+        let occupied = game.0.world().resource::<Grid>().occupant.len();
+        let bar = Vec2::new(40.0, game.button(TowerType::Turret).y);
+        game.click(bar);
+        assert_eq!(game.0.world().resource::<Grid>().occupant.len(), occupied);
+        assert_eq!(game.mode(), InteractionMode::Placing);
+
+        // Next to the "Play" button there is only an invisible row: that is the world.
+        let world = game.0.world_mut();
+        let play = world
+            .query_filtered::<&UiGlobalTransform, With<StartPhaseButton>>()
+            .single(world)
+            .unwrap()
+            .translation;
+        game.click(play + Vec2::new(-150.0, 0.0));
+        assert_eq!(
+            game.0.world().resource::<Grid>().occupant.len(),
+            occupied + 1
+        );
+
+        // Leaving the level mid-placement leaves no preview behind.
+        game.pick(TowerType::Turret);
+        assert_eq!(game.previews(), 1);
+        game.set_state(GameState::MainMenu);
+        assert_eq!(game.previews(), 0);
+    }
+}

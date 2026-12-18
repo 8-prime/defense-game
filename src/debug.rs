@@ -41,6 +41,7 @@ pub fn setup_mouse_coordinates(mut commands: Commands) {
         Text::new("World: ---"),
         TextFont::from_font_size(18.0),
         TextColor(Color::WHITE),
+        Pickable::IGNORE,
         Node {
             position_type: PositionType::Absolute,
             bottom: px(15),

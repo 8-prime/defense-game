@@ -10,6 +10,7 @@ mod debug;
 mod enemies;
 mod grid;
 mod hitbox;
+mod input;
 mod levels;
 mod logistics;
 mod menu;
@@ -31,6 +32,7 @@ pub fn plugin(app: &mut App) {
         currency::plugin,
         menu::plugin,
         grid::plugin,
+        input::plugin,
         logistics::plugin,
     ));
 }

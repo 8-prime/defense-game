@@ -3,7 +3,8 @@ use bevy::prelude::*;
 pub fn plugin(app: &mut App) {
     app.init_state::<GameState>()
         .add_sub_state::<InGameState>()
-        .add_sub_state::<PhaseState>();
+        .add_sub_state::<PhaseState>()
+        .add_sub_state::<InteractionMode>();
     app.add_systems(Update, handle_escape.run_if(in_state(GameState::Playing)));
 }
 
@@ -29,6 +30,19 @@ pub enum PhaseState {
     #[default]
     Preparing,
     Active,
+}
+
+/// What a press on the world means right now.
+///
+/// Changes apply after every handler has seen the press, so one press can't
+/// trigger the actions of two modes.
+#[derive(Debug, Clone, Copy, Default, Eq, PartialEq, Hash, SubStates)]
+#[source(GameState = GameState::Playing)]
+pub enum InteractionMode {
+    #[default]
+    Normal,
+    /// A building is picked and waits for a spot. See `construction::placement`.
+    Placing,
 }
 
 impl Default for GameState {

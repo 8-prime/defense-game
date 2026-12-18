@@ -126,6 +126,8 @@ pub fn phase_ui(mut commands: Commands) {
                 align_items: AlignItems::Center,
                 ..default()
             },
+            // Only centres the button; presses next to it belong to the world.
+            Pickable::IGNORE,
             DespawnOnExit(PhaseState::Preparing),
         ))
         .with_children(|parent| {
