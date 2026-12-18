@@ -3,10 +3,12 @@ use bevy::prelude::*;
 use crate::enemies::slime::spawn_slime;
 
 mod components;
+mod impact;
 pub mod slime;
 
 pub fn plugin(app: &mut App) {
     slime::plugin(app);
+    impact::plugin(app);
     app.add_message::<SpawnEnemyMessage>();
 }
 

@@ -11,6 +11,8 @@ use bevy::{
     prelude::*,
 };
 
+use crate::random::VisualRng;
+
 /// Flashes per row and per column of the texture.
 const GRID: u32 = 5;
 const COUNT: u32 = GRID * GRID;
@@ -39,21 +41,12 @@ pub struct MuzzleFlashAssets {
 pub struct MuzzleFlash {
     fired: bool,
     secs_left: f32,
-    /// Changes with every flash, see [`MuzzleFlash::next_random`].
-    seed: u32,
+    rng: VisualRng,
 }
 
 impl MuzzleFlash {
     pub fn fire(&mut self) {
         self.fired = true;
-    }
-
-    /// Random enough for looks (xorshift). The seed must not be 0.
-    fn next_random(&mut self) -> u32 {
-        self.seed ^= self.seed << 13;
-        self.seed ^= self.seed >> 17;
-        self.seed ^= self.seed << 5;
-        self.seed
     }
 }
 
@@ -118,7 +111,7 @@ pub fn muzzle_flash(assets: &MuzzleFlashAssets, seed: u32) -> impl Bundle {
         MuzzleFlash {
             fired: false,
             secs_left: 0.0,
-            seed: seed.max(1),
+            rng: VisualRng::new(seed),
         },
         Mesh3d(assets.quads[0].clone()),
         MeshMaterial3d(assets.material.clone()),
@@ -143,7 +136,7 @@ pub fn update_muzzle_flashes(
             flash.fired = false;
             flash.secs_left = FLASH_SECS;
 
-            let random = flash.next_random();
+            let random = flash.rng.next_u32();
             mesh.0 = assets.quads[(random % COUNT) as usize].clone();
             // Other bits of the same number: a size from 0.8 to 1.2, and mirrored or not.
             let size = 0.8 + 0.4 * ((random >> 8) & 0xff) as f32 / 255.0;
@@ -167,11 +160,11 @@ mod tests {
         let mut flash = MuzzleFlash {
             fired: false,
             secs_left: 0.0,
-            seed: 1,
+            rng: VisualRng::new(1),
         };
         let mut seen = [false; COUNT as usize];
         for _ in 0..1000 {
-            seen[(flash.next_random() % COUNT) as usize] = true;
+            seen[(flash.rng.next_u32() % COUNT) as usize] = true;
         }
         assert!(seen.iter().all(|&seen| seen));
     }

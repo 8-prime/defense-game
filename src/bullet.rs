@@ -8,7 +8,7 @@ use bevy::{
     ecs::{
         component::Component,
         entity::Entity,
-        message::MessageWriter,
+        message::{Message, MessageWriter},
         query::With,
         schedule::IntoScheduleConfigs,
         system::{Commands, Query, Res, ResMut},
@@ -36,6 +36,7 @@ use crate::{
 };
 
 pub fn plugin(app: &mut App) {
+    app.add_message::<BulletHit>();
     app.init_resource::<BulletGlow>();
     app.add_systems(Startup, load_bullet_assets);
     app.add_systems(
@@ -187,6 +188,14 @@ fn trail_mesh() -> Mesh {
     mesh.with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
 }
 
+/// A bullet struck an enemy.
+#[derive(Message)]
+pub struct BulletHit {
+    pub enemy: Entity,
+    /// The way the bullet flew.
+    pub dir: Vec3,
+}
+
 #[derive(Component)]
 pub struct Bullet {
     pub dir: Vec3,
@@ -232,6 +241,7 @@ fn bullet_damage(
     enemies: Query<(Entity, &Hitbox), With<Enemy>>,
     hitboxes: Query<(&Aabb, &GlobalTransform)>,
     mut message_writer: MessageWriter<DamageMessage>,
+    mut hits: MessageWriter<BulletHit>,
 ) {
     for (bullet_entity, bullet, bullet_hitbox) in &bullets {
         let Ok((bullet_aabb, bullet_transform)) = hitboxes.get(bullet_hitbox.0) else {
@@ -254,6 +264,11 @@ fn bullet_damage(
             message_writer.write(DamageMessage {
                 target: enemy_entity,
                 amount: bullet.damage,
+            });
+
+            hits.write(BulletHit {
+                enemy: enemy_entity,
+                dir: bullet.dir,
             });
 
             commands.entity(bullet_entity).despawn();

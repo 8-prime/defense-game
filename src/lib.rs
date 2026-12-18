@@ -17,6 +17,7 @@ mod lighting;
 mod logistics;
 mod menu;
 mod paths;
+mod random;
 mod state;
 mod towers;
 
