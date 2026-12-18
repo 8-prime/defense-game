@@ -3,6 +3,13 @@
 /// A xorshift generator.
 pub struct VisualRng(u32);
 
+/// Lets systems keep one in a `Local`.
+impl Default for VisualRng {
+    fn default() -> Self {
+        Self::new(1)
+    }
+}
+
 impl VisualRng {
     pub fn new(seed: u32) -> Self {
         // Xorshift gets stuck at 0.
