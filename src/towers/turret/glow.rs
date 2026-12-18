@@ -5,7 +5,7 @@ use bevy::prelude::*;
 const COLOR: Color = Color::srgb(1.0, 0.6, 0.25);
 /// Brightness a turret approaches under constant fire, in lumens.
 const MAX_INTENSITY: f32 = 420_000.0;
-const RANGE: f32 = 9.0;
+const RANGE: f32 = 5.0;
 /// Slightly in front of and above the muzzle, so the barrel itself catches light.
 const OFFSET: Vec3 = Vec3::new(0.0, 0.35, -0.3);
 /// How much a single shot adds to the glow.

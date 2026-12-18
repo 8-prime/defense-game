@@ -1,5 +1,7 @@
 //! Buildings that make items: a [`Recipe`] turns inbox contents into outbox contents.
 
+use std::time::Duration;
+
 use bevy::prelude::*;
 
 use crate::{
@@ -41,6 +43,11 @@ impl Recipe {
             ticks,
             progress: 0,
         }
+    }
+
+    /// How many items this makes per second when nothing holds it up.
+    pub fn per_second(&self, timestep: Duration) -> f32 {
+        self.output.count as f32 / (self.ticks as f32 * timestep.as_secs_f32())
     }
 
     /// Advances by one tick; returns whether a craft is due.

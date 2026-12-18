@@ -156,6 +156,10 @@ impl Outbox {
         }
     }
 
+    pub fn capacity(&self) -> u32 {
+        self.capacity
+    }
+
     /// How many more items fit right now. Production stops at 0.
     pub fn room(&self) -> u32 {
         self.capacity.saturating_sub(self.counts.total())

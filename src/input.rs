@@ -94,10 +94,15 @@ mod tests {
         construction::placement::TowerPreview,
         currency::Currency,
         grid::Grid,
-        hud::{build_menu::TowerButton, theme},
+        hud::{
+            build_menu::TowerButton,
+            miner_menu::{MinerMenu, UpgradeButton},
+            theme,
+        },
         levels::phase::StartPhaseButton,
+        logistics::production::Recipe,
         state::InteractionMode,
-        towers::tower_type::TowerType,
+        towers::{miner::Miner, tower_type::TowerType},
     };
 
     struct Game(App);
@@ -233,6 +238,29 @@ mod tests {
         fn currency(&self) -> u64 {
             self.0.world().resource::<Currency>().0
         }
+
+        fn miner_menus(&mut self) -> usize {
+            let world = self.0.world_mut();
+            world.query::<&MinerMenu>().iter(world).count()
+        }
+
+        fn click_upgrade(&mut self) {
+            let world = self.0.world_mut();
+            let position = world
+                .query_filtered::<&UiGlobalTransform, With<UpgradeButton>>()
+                .single(world)
+                .unwrap()
+                .translation;
+            self.click(position);
+        }
+
+        /// Level and ore per second.
+        fn miner(&mut self) -> (usize, f32) {
+            let timestep = self.0.world().resource::<Time<Fixed>>().timestep();
+            let world = self.0.world_mut();
+            let (miner, recipe) = world.query::<(&Miner, &Recipe)>().single(world).unwrap();
+            (miner.level(), recipe.per_second(timestep))
+        }
     }
 
     #[test]
@@ -308,5 +336,56 @@ mod tests {
         assert_eq!(game.previews(), 1);
         game.set_state(GameState::MainMenu);
         assert_eq!(game.previews(), 0);
+    }
+
+    #[test]
+    fn the_miner_menu_opens_on_a_click_and_sells_upgrades() {
+        let mut game = Game::start();
+        game.0.world_mut().resource_mut::<Currency>().0 = 355;
+        assert_eq!(game.miner_menus(), 0);
+
+        // Any of the miner's hexes opens its menu, and a second click keeps it open.
+        game.click_hex(Hex::new(1, 0));
+        assert_eq!(game.miner_menus(), 1);
+        game.click_hex(Hex::ZERO);
+        assert_eq!(game.miner_menus(), 1);
+
+        assert_eq!(game.miner(), (1, 8.0));
+        for (level, rate, left) in [
+            (2, 16.0, 305),
+            (3, 32.0, 230),
+            (4, 64.0, 130),
+            (5, 128.0, 5),
+        ] {
+            game.click_upgrade();
+            assert_eq!((game.miner(), game.currency()), ((level, rate), left));
+        }
+
+        // Nothing left to buy.
+        game.0.world_mut().resource_mut::<Currency>().0 = 1000;
+        game.click_upgrade();
+        assert_eq!((game.miner(), game.currency()), ((5, 128.0), 1000));
+
+        // A click elsewhere closes it, and so does picking a building.
+        game.click_hex(Hex::new(4, 0));
+        assert_eq!(game.miner_menus(), 0);
+        game.click_hex(Hex::ZERO);
+        assert_eq!(game.miner_menus(), 1);
+        game.pick(TowerType::Turret);
+        assert_eq!(game.miner_menus(), 0);
+
+        // While placing, the miner is just a blocked spot.
+        game.click_hex(Hex::ZERO);
+        assert_eq!(game.miner_menus(), 0);
+        assert_eq!(game.mode(), InteractionMode::Placing);
+    }
+
+    #[test]
+    fn an_upgrade_the_player_cannot_pay_for_does_nothing() {
+        let mut game = Game::start();
+        game.0.world_mut().resource_mut::<Currency>().0 = 49;
+        game.click_hex(Hex::ZERO);
+        game.click_upgrade();
+        assert_eq!((game.miner(), game.currency()), ((1, 8.0), 49));
     }
 }
