@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::state::GameState;
+use crate::{lighting::camera_look, state::GameState};
 
 #[derive(Component)]
 pub struct MainCamera;
@@ -39,10 +39,11 @@ pub fn position_from_height(height: f32, pitch: f32, yaw: f32) -> Vec3 {
     Vec3::new(x, height, z)
 }
 
-pub fn add_camera(mut commands: Commands) {
+pub fn add_camera(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
     commands.spawn((
         MainCamera,
         Camera3d::default(),
+        camera_look(&mut images),
         Transform::from_translation(camera_offset()).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }

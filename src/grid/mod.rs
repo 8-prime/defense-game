@@ -1,4 +1,4 @@
-use bevy::prelude::*;
+use bevy::{light::NotShadowCaster, prelude::*};
 use std::{collections::HashMap, f32::consts::FRAC_PI_2};
 
 use crate::{
@@ -89,6 +89,8 @@ fn spawn_ground_tiles(
             hex,
             Mesh3d(mesh.clone()),
             MeshMaterial3d(material),
+            // Flat on the ground, so its shadow could never be seen.
+            NotShadowCaster,
             Transform::from_translation(layout.hex_to_world(hex)).with_rotation(flat),
             DespawnOnExit(GameState::Playing),
         ));

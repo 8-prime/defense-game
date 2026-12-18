@@ -13,6 +13,7 @@ mod hitbox;
 mod hud;
 mod input;
 mod levels;
+mod lighting;
 mod logistics;
 mod menu;
 mod paths;
@@ -36,5 +37,7 @@ pub fn plugin(app: &mut App) {
         hud::plugin,
         input::plugin,
         logistics::plugin,
-    ));
+    ))
+    // A tuple of plugins ends at 15.
+    .add_plugins(lighting::plugin);
 }
