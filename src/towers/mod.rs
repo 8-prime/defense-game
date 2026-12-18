@@ -6,20 +6,23 @@ use crate::{
     grid::{hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
     state::GameState,
     towers::{
-        components::{Conveyor, LightBulletFactory, Merger, Scrapper, Splitter},
+        components::{Conveyor, LightBulletFactory, Merger, Splitter},
         ports::Ports,
+        scrapper::Scrapper,
         tower_type::TowerType,
     },
 };
 
 pub mod components;
 pub mod ports;
+mod scrapper;
 pub mod tower_type;
 mod turret;
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Startup, load_tower_assets);
     turret::plugin(app);
+    scrapper::plugin(app);
 }
 
 #[derive(Resource)]

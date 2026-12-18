@@ -5,11 +5,6 @@ use crate::logistics::{
     production::Recipe,
 };
 
-/// Takes any item in and turns it into resources.
-#[derive(Component)]
-#[require(Inbox = Inbox::new(1000, ItemKind::ALL))]
-pub struct Scrapper;
-
 #[derive(Component)]
 pub struct Conveyor;
 
@@ -46,6 +41,8 @@ const LIGHT_BULLET_RECIPE: Recipe = Recipe::new(
 
 #[cfg(test)]
 mod tests {
+    use crate::towers::scrapper::Scrapper;
+
     use super::*;
 
     #[test]

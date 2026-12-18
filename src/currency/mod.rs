@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::state::GameState;
+use crate::{logistics::items::ItemKind, state::GameState};
 
 mod ui;
 
@@ -36,5 +36,12 @@ impl Currency {
 
     pub fn deposit(&mut self, amount: u64) {
         self.0 = self.0.saturating_add(amount);
+    }
+
+    pub fn worth(item: ItemKind) -> u64 {
+        match item {
+            ItemKind::Ore => 1,
+            ItemKind::LightBullet => 2,
+        }
     }
 }

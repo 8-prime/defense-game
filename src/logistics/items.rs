@@ -61,6 +61,16 @@ impl ItemCounts {
         taken
     }
 
+    fn clear(&mut self, kind: ItemKind) {
+        self.0[kind.index()] = 0;
+    }
+
+    fn clear_all(&mut self) {
+        self.0.iter_mut().for_each(|element| {
+            *element = 0;
+        });
+    }
+
     /// The non-empty stacks, in [`ItemKind::ALL`] order.
     pub fn stacks(&self) -> impl Iterator<Item = Stack> + '_ {
         ItemKind::ALL
@@ -110,6 +120,14 @@ impl Inbox {
     /// Removes up to `max` of `kind`; returns how many were removed.
     pub fn take(&mut self, kind: ItemKind, max: u32) -> u32 {
         self.counts.take(kind, max)
+    }
+
+    pub fn clear(&mut self, kind: ItemKind) {
+        self.counts.clear(kind);
+    }
+
+    pub fn clear_all(&mut self) {
+        self.counts.clear_all();
     }
 
     pub fn counts(&self) -> &ItemCounts {
