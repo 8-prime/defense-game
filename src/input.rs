@@ -99,7 +99,7 @@ mod tests {
         currency::Currency,
         grid::{Grid, hex_dir::HexDir},
         hud::{
-            build_menu::TowerButton,
+            build_menu::{DestroyButton, TowerButton},
             miner_menu::{MinerMenu, UpgradeButton},
             theme,
         },
@@ -210,6 +210,16 @@ mod tests {
 
         fn pick(&mut self, tower: TowerType) {
             let position = self.button(tower);
+            self.click(position);
+        }
+
+        fn click_destroy(&mut self) {
+            let world = self.0.world_mut();
+            let position = world
+                .query_filtered::<&UiGlobalTransform, With<DestroyButton>>()
+                .single(world)
+                .unwrap()
+                .translation;
             self.click(position);
         }
 
@@ -542,5 +552,67 @@ mod tests {
         game.click_hex(spot);
         assert!(game.occupied(spot));
         assert_eq!((game.conveyors(), game.currency()), (1, 1));
+    }
+
+    #[test]
+    fn destroying_stays_active_and_spares_the_miner() {
+        let mut game = Game::start();
+        let turret = Hex::new(-5, 0);
+        game.build_turret_facing_east(turret);
+        game.pick(TowerType::Conveyor);
+        game.click_hex(Hex::ZERO);
+        game.click_hex(turret);
+        game.assert_miner_feeds(turret, 3);
+        let factory = Hex::new(4, 0);
+        game.pick(TowerType::LightBulletFactory);
+        game.click_hex(factory);
+
+        // Entering closes the miner's menu and drops a building that was being placed.
+        game.click_hex(Hex::ZERO);
+        assert_eq!(game.miner_menus(), 1);
+        game.click_destroy();
+        assert_eq!(game.miner_menus(), 0);
+        game.pick(TowerType::Turret);
+        game.click_destroy();
+        assert_eq!(
+            (game.mode(), game.previews()),
+            (InteractionMode::Destroying, 0)
+        );
+        let before = game.currency();
+
+        // Neither the miner nor empty ground reacts, or ends the mode.
+        game.click_hex(Hex::ZERO);
+        game.click_hex(Hex::new(0, 4));
+        assert!(game.occupied(Hex::ZERO));
+        assert_eq!(game.miner_menus(), 0);
+
+        // Any hex of a building removes all of it, one building after the other.
+        game.click_hex(factory + Hex::new(1, 0));
+        assert!(!game.occupied(factory) && !game.occupied(factory + Hex::new(1, 0)));
+        game.click_hex(Hex::new(-3, 0));
+        assert_eq!((game.conveyors(), game.occupied(turret)), (2, true));
+        assert_eq!(game.mode(), InteractionMode::Destroying);
+        assert_eq!(game.currency(), before);
+
+        // The cut belt no longer reaches the turret.
+        let world = game.0.world_mut();
+        assert_eq!(world.query::<&LineTo>().iter(world).count(), 0);
+        assert_eq!(world.query::<&ConveyorLine>().iter(world).count(), 2);
+
+        // Escape leaves the mode without pausing, and the freed hexes can be built on.
+        game.key(KeyCode::Escape, ButtonState::Pressed);
+        game.key(KeyCode::Escape, ButtonState::Released);
+        assert_eq!(game.mode(), InteractionMode::Normal);
+        let state = game.0.world().resource::<State<InGameState>>();
+        assert_eq!(state.get(), &InGameState::Running);
+        game.pick(TowerType::Conveyor);
+        game.click_hex(Hex::new(-3, 0));
+        game.click_hex(Hex::new(-3, 0));
+        game.assert_miner_feeds(turret, 3);
+
+        // The button toggles.
+        game.click_destroy();
+        game.click_destroy();
+        assert_eq!(game.mode(), InteractionMode::Normal);
     }
 }

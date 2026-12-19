@@ -45,6 +45,8 @@ pub enum InteractionMode {
     Normal,
     /// A building is picked and waits for a spot. See `construction::placement`.
     Placing,
+    /// Presses remove buildings until the mode is left. See `construction::destruction`.
+    Destroying,
 }
 
 impl Default for GameState {
@@ -64,13 +66,19 @@ pub fn handle_escape(
     current_state: Res<State<InGameState>>,
     mut next_state: ResMut<NextState<InGameState>>,
     mut placement: ResMut<PlacementState>,
+    interaction: Res<State<InteractionMode>>,
+    mut next_interaction: ResMut<NextState<InteractionMode>>,
 ) {
     if !input.just_pressed(KeyCode::Escape) {
         return;
     }
 
-    // Dropping a started conveyor route comes before pausing.
+    // Dropping a started conveyor route and leaving destruction come before pausing.
     if placement.cancel_route() {
+        return;
+    }
+    if *interaction.get() == InteractionMode::Destroying {
+        next_interaction.set(InteractionMode::Normal);
         return;
     }
 

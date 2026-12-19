@@ -1,4 +1,4 @@
-//! The buttons that pick a building to place.
+//! The buttons that pick a building to place, and the one for destroying them.
 
 use bevy::{
     picking::hover::Hovered,
@@ -22,10 +22,15 @@ pub fn plugin(app: &mut App) {
             .run_if(in_state(GameState::Playing)),
     );
     app.add_observer(handle_tower_button);
+    app.add_observer(handle_destroy_button);
 }
 
 #[derive(Component)]
 pub struct TowerButton(pub TowerType);
+
+/// Toggles [`InteractionMode::Destroying`].
+#[derive(Component)]
+pub struct DestroyButton;
 
 #[derive(Component)]
 struct TowerIcon(TowerType);
@@ -33,7 +38,7 @@ struct TowerIcon(TowerType);
 #[derive(Component)]
 struct PriceText(TowerType);
 
-/// Names the hovered building, or else the selected one. Explains how to lay conveyors.
+/// Names the hovered button, or else explains what a press on the world does now.
 #[derive(Component)]
 struct NameLabel;
 
@@ -55,14 +60,13 @@ pub fn spawn_build_menu(bar: &mut ChildSpawnerCommands, tower_assets: &TowerAsse
             };
             spawn_tower_button(menu, tower_type, visuals.icon.clone());
         }
+        spawn_destroy_button(menu);
     });
 }
 
-fn spawn_tower_button(menu: &mut ChildSpawnerCommands, tower_type: TowerType, icon: Handle<Image>) {
-    menu.spawn((
-        Name::new(format!("{tower_type:?} Button")),
-        Button,
-        TowerButton(tower_type),
+/// What every button in the menu looks like.
+fn card() -> impl Bundle {
+    (
         Hovered::default(),
         Node {
             width: px(80),
@@ -77,6 +81,15 @@ fn spawn_tower_button(menu: &mut ChildSpawnerCommands, tower_type: TowerType, ic
         },
         BackgroundColor(theme::CARD),
         BorderColor::all(Color::NONE),
+    )
+}
+
+fn spawn_tower_button(menu: &mut ChildSpawnerCommands, tower_type: TowerType, icon: Handle<Image>) {
+    menu.spawn((
+        Name::new(format!("{tower_type:?} Button")),
+        Button,
+        TowerButton(tower_type),
+        card(),
     ))
     .with_children(|button| {
         button.spawn((
@@ -104,6 +117,41 @@ fn spawn_tower_button(menu: &mut ChildSpawnerCommands, tower_type: TowerType, ic
                 ));
             });
     });
+}
+
+fn spawn_destroy_button(menu: &mut ChildSpawnerCommands) {
+    menu.spawn((Name::new("Destroy Button"), Button, DestroyButton, card()))
+        .with_children(|button| {
+            // A cross made of two bars, in place of an icon.
+            button
+                .spawn(Node {
+                    width: px(64),
+                    height: px(64),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    ..default()
+                })
+                .with_children(|icon| {
+                    for degrees in [45.0, -45.0] {
+                        icon.spawn((
+                            Node {
+                                position_type: PositionType::Absolute,
+                                width: px(46),
+                                height: px(7),
+                                border_radius: BorderRadius::all(px(3)),
+                                ..default()
+                            },
+                            UiTransform::from_rotation(Rot2::degrees(degrees)),
+                            BackgroundColor(theme::DESTROY),
+                        ));
+                    }
+                });
+            button.spawn((
+                Text::new("Destroy"),
+                TextFont::from_font_size(14.0),
+                TextColor(theme::TEXT_MUTED),
+            ));
+        });
 }
 
 pub fn spawn_name_label(hud: &mut ChildSpawnerCommands) {
@@ -136,18 +184,25 @@ fn selected_tower(placement: &PlacementState) -> Option<TowerType> {
 
 fn style_buttons(
     placement: Res<PlacementState>,
-    buttons: Query<(
-        &TowerButton,
-        &Hovered,
-        Has<Pressed>,
-        &mut BackgroundColor,
-        &mut BorderColor,
-    )>,
+    mode: Res<State<InteractionMode>>,
+    buttons: Query<
+        (
+            Option<&TowerButton>,
+            &Hovered,
+            Has<Pressed>,
+            &mut BackgroundColor,
+            &mut BorderColor,
+        ),
+        Or<(With<TowerButton>, With<DestroyButton>)>,
+    >,
 ) {
     let selected = selected_tower(&placement);
 
     for (button, hovered, pressed, mut background, mut border) in buttons {
-        let is_selected = selected == Some(button.0);
+        let is_selected = match button {
+            Some(button) => selected == Some(button.0),
+            None => *mode.get() == InteractionMode::Destroying,
+        };
 
         background.set_if_neq(BackgroundColor(if pressed {
             theme::CARD_PRESSED
@@ -193,31 +248,43 @@ fn style_affordability(
 
 fn update_name_label(
     placement: Res<PlacementState>,
-    buttons: Query<(&TowerButton, &Hovered)>,
+    mode: Res<State<InteractionMode>>,
+    tower_buttons: Query<(&TowerButton, &Hovered)>,
+    destroy_button: Single<&Hovered, With<DestroyButton>>,
     mut label: Single<&mut Visibility, With<NameLabel>>,
     mut text: Single<&mut Text, With<NameLabelText>>,
 ) {
-    let hovered = buttons
+    let hovered = tower_buttons
         .iter()
         .find(|(_, hovered)| hovered.0)
         .map(|(button, _)| button.0);
 
+    let description = if let Some(tower_type) = hovered {
+        Some(tower_type.define().name)
+    } else if destroy_button.0 {
+        Some("Destroy buildings")
+    } else if *mode.get() == InteractionMode::Destroying {
+        Some("Click buildings to destroy them, Esc to stop")
+    } else {
+        placement
+            .active
+            .as_ref()
+            .map(|active| match active.tower_type {
+                TowerType::Conveyor if active.route.is_empty() => "Conveyor: click where it starts",
+                TowerType::Conveyor => {
+                    "Click to build, Shift+click to pin a corner, Esc to start over"
+                }
+                tower_type => tower_type.define().name,
+            })
+    };
+
     // Hidden rather than removed from the layout, so nothing moves when it appears.
-    let Some(tower_type) = hovered.or(selected_tower(&placement)) else {
+    let Some(description) = description else {
         label.set_if_neq(Visibility::Hidden);
         return;
     };
     label.set_if_neq(Visibility::Inherited);
-
-    let laying = placement
-        .active
-        .as_ref()
-        .filter(|active| hovered.is_none() && active.tower_type == TowerType::Conveyor);
-    text.set_if_neq(Text::new(match laying {
-        Some(active) if active.route.is_empty() => "Conveyor: click where it starts",
-        Some(_) => "Click to build, Shift+click to pin a corner, Esc to start over",
-        None => tower_type.define().name,
-    }));
+    text.set_if_neq(Text::new(description));
 }
 
 fn handle_tower_button(
@@ -250,4 +317,19 @@ fn handle_tower_button(
             tower_type,
         );
     }
+}
+
+fn handle_destroy_button(
+    event: On<Activate>,
+    buttons: Query<(), With<DestroyButton>>,
+    mode: Res<State<InteractionMode>>,
+    mut next_mode: ResMut<NextState<InteractionMode>>,
+) {
+    if !buttons.contains(event.entity) {
+        return;
+    }
+    next_mode.set(match mode.get() {
+        InteractionMode::Destroying => InteractionMode::Normal,
+        InteractionMode::Normal | InteractionMode::Placing => InteractionMode::Destroying,
+    });
 }

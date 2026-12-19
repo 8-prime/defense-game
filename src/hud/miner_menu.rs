@@ -25,6 +25,7 @@ pub fn plugin(app: &mut App) {
         (update_stats, update_upgrade_button).run_if(in_state(GameState::Playing)),
     );
     app.add_systems(OnEnter(InteractionMode::Placing), close_menu);
+    app.add_systems(OnEnter(InteractionMode::Destroying), close_menu);
     app.add_observer(open_or_close_menu.run_if(in_state(InteractionMode::Normal)));
     app.add_observer(buy_upgrade);
 }

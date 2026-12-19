@@ -32,6 +32,10 @@ pub fn plugin(app: &mut App) {
     scrapper::plugin(app);
 }
 
+/// A building the player paid for and may remove again, unlike the ones a level places.
+#[derive(Component)]
+pub struct PlayerBuilt;
+
 #[derive(Resource)]
 pub struct TowerAssets {
     pub towers: HashMap<TowerType, TowerVisuals>,
@@ -112,6 +116,7 @@ pub fn spawn_tower(
 
     if let Some(entity) = spawned {
         commands.entity(entity).insert((
+            PlayerBuilt,
             Ports::from_defs(definition.ports, origin, angle),
             Footprint::placed(definition.footprint, origin, angle),
         ));
@@ -140,6 +145,7 @@ pub fn spawn_conveyor(
         ))
         .id();
     commands.entity(entity).insert((
+        PlayerBuilt,
         Ports::from_defs(piece.ports(), origin, angle),
         Footprint::placed(&[Hex::ZERO], origin, angle),
     ));

@@ -18,6 +18,9 @@ pub const TEXT_MUTED: Color = Color::srgb(0.62, 0.65, 0.68);
 /// A price the player can't pay.
 pub const TEXT_UNAFFORDABLE: Color = Color::srgb(0.95, 0.42, 0.38);
 
+/// Anything that removes buildings.
+pub const DESTROY: Color = Color::srgb(0.9, 0.3, 0.25);
+
 /// The currency symbol: a small gem, drawn as a square standing on its corner.
 pub fn currency_gem(size: f32) -> impl Bundle {
     (
