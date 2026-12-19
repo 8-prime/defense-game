@@ -6,12 +6,14 @@
 //! default exposure.
 
 use bevy::{
-    core_pipeline::tonemapping::Tonemapping, light::CascadeShadowConfigBuilder,
-    post_process::bloom::Bloom, prelude::*,
+    core_pipeline::tonemapping::Tonemapping,
+    light::{CascadeShadowConfig, CascadeShadowConfigBuilder},
+    post_process::bloom::Bloom,
+    prelude::*,
 };
 
 use crate::{
-    camera::MainCamera,
+    camera::{CAMERA_HEIGHT, MainCamera, move_camera},
     state::{GameState, PhaseState},
 };
 
@@ -46,8 +48,10 @@ const MINER_LIGHT_HEIGHT: f32 = 11.0;
 /// out of range before it reaches the edge.
 const MINER_LIGHT_ANGLE_DEG: f32 = 72.0;
 
-/// How far from the camera the sun still casts shadows; covers the visible ground.
-const SHADOW_DISTANCE: f32 = 55.0;
+/// How far from the camera the sun still casts shadows, as a multiple of the camera's
+/// height; covers the visible ground. The one shadow map is stretched over that
+/// distance, so reaching further than needed would blur the shadows.
+const SHADOW_DISTANCE_PER_HEIGHT: f32 = 55.0 / 30.0;
 
 /// The light of the sun or moon.
 #[derive(Component)]
@@ -66,8 +70,10 @@ pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(GameState::Playing), spawn_sun);
     app.add_systems(
         Update,
-        (fade_work_lights, apply_mood)
-            .chain()
+        (
+            (fade_work_lights, apply_mood).chain(),
+            fit_shadows_to_zoom.after(move_camera),
+        )
             .run_if(in_state(GameState::Playing)),
     );
 }
@@ -121,17 +127,33 @@ fn spawn_sun(mut commands: Commands, mut level: ResMut<WorkLightLevel>) {
             shadow_maps_enabled: true,
             ..default()
         },
-        // Seen from above, everything is about equally far away, so one shadow map
-        // sharp enough for that distance does the job of the default four.
-        CascadeShadowConfigBuilder {
-            num_cascades: 1,
-            maximum_distance: SHADOW_DISTANCE,
-            ..default()
-        }
-        .build(),
+        shadow_cascade(CAMERA_HEIGHT),
         Transform::from_xyz(50.0, 100.0, 50.0).looking_at(Vec3::ZERO, Vec3::Y),
         DespawnOnExit(GameState::Playing),
     ));
+}
+
+/// Seen from above, everything is about equally far away, so one shadow map sharp
+/// enough for that distance does the job of the default four.
+fn shadow_cascade(camera_height: f32) -> CascadeShadowConfig {
+    CascadeShadowConfigBuilder {
+        num_cascades: 1,
+        maximum_distance: camera_height * SHADOW_DISTANCE_PER_HEIGHT,
+        ..default()
+    }
+    .build()
+}
+
+fn fit_shadows_to_zoom(
+    camera: Single<&Transform, With<MainCamera>>,
+    mut shadows: Single<&mut CascadeShadowConfig, With<Sun>>,
+    mut fitted_height: Local<f32>,
+) {
+    let height = camera.translation.y;
+    if *fitted_height != height || shadows.is_added() {
+        *fitted_height = height;
+        **shadows = shadow_cascade(height);
+    }
 }
 
 fn fade_work_lights(

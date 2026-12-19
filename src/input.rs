@@ -82,19 +82,24 @@ mod tests {
         input::{
             ButtonState,
             keyboard::{Key, KeyboardInput, NativeKey},
-            mouse::MouseButtonInput,
+            mouse::{MouseButtonInput, MouseScrollUnit, MouseWheel},
+            touch::TouchPhase,
         },
         render::{
             RenderPlugin,
             settings::{Backends, RenderCreation, WgpuSettings},
         },
+        time::TimeUpdateStrategy,
         ui::UiGlobalTransform,
         window::WindowEvent,
         winit::WinitPlugin,
     };
 
+    use std::time::Duration;
+
     use super::*;
     use crate::{
+        camera::MainCamera,
         construction::placement::{PlacementState, TowerPreview},
         currency::Currency,
         grid::{Grid, hex_dir::HexDir},
@@ -289,6 +294,31 @@ mod tests {
             self.run(1);
         }
 
+        /// Scrolls the mouse wheel and waits for the camera to settle.
+        fn scroll(&mut self, lines: f32) {
+            let world = self.0.world_mut();
+            let window = world
+                .query_filtered::<Entity, With<PrimaryWindow>>()
+                .single(world)
+                .unwrap();
+            world.write_message(MouseWheel {
+                unit: MouseScrollUnit::Line,
+                x: 0.0,
+                y: lines,
+                window,
+                phase: TouchPhase::Moved,
+            });
+            self.run(120);
+        }
+
+        fn camera(&mut self) -> Transform {
+            let world = self.0.world_mut();
+            *world
+                .query_filtered::<&Transform, With<MainCamera>>()
+                .single(world)
+                .unwrap()
+        }
+
         /// Builds a turret whose intake faces the miner's output in the west.
         fn build_turret_facing_east(&mut self, hex: Hex) {
             self.pick(TowerType::Turret);
@@ -413,6 +443,45 @@ mod tests {
         assert_eq!(game.previews(), 1);
         game.set_state(GameState::MainMenu);
         assert_eq!(game.previews(), 0);
+    }
+
+    #[test]
+    fn the_wheel_zooms_unless_a_building_is_being_placed() {
+        let mut game = Game::start();
+        game.0
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+                16,
+            )));
+        let start = game.camera();
+        let middle = game.hex_position(Hex::ZERO);
+
+        // Up zooms in, down zooms out, and the focus stays in the middle.
+        game.scroll(1.0);
+        let closer = game.camera();
+        assert!(closer.translation.y < start.translation.y);
+        assert!(game.hex_position(Hex::ZERO).distance(middle) < 0.1);
+        game.scroll(-1.0);
+        assert!(game.camera().translation.distance(start.translation) < 1e-3);
+
+        // There is a limit in both directions.
+        game.scroll(100.0);
+        assert_eq!(game.camera().translation.y, 12.0);
+        game.scroll(-100.0);
+        assert_eq!(game.camera().translation.y, 60.0);
+        assert!(game.hex_position(Hex::ZERO).distance(middle) < 0.1);
+
+        // Destroying does not need the wheel.
+        game.click_destroy();
+        game.scroll(1.0);
+        let before = game.camera();
+        assert!(before.translation.y < 60.0);
+
+        // Placing does: it rotates the building, and the camera stays.
+        game.pick(TowerType::Turret);
+        game.scroll(1.0);
+        assert_eq!(game.camera(), before);
+        let placement = game.0.world().resource::<PlacementState>();
+        assert_eq!(placement.active.as_ref().unwrap().angle, HexDir(1));
     }
 
     #[test]
