@@ -79,7 +79,11 @@ fn press_world(
 #[cfg(test)]
 mod tests {
     use bevy::{
-        input::{ButtonState, mouse::MouseButtonInput},
+        input::{
+            ButtonState,
+            keyboard::{Key, KeyboardInput, NativeKey},
+            mouse::MouseButtonInput,
+        },
         render::{
             RenderPlugin,
             settings::{Backends, RenderCreation, WgpuSettings},
@@ -91,18 +95,21 @@ mod tests {
 
     use super::*;
     use crate::{
-        construction::placement::TowerPreview,
+        construction::placement::{PlacementState, TowerPreview},
         currency::Currency,
-        grid::Grid,
+        grid::{Grid, hex_dir::HexDir},
         hud::{
             build_menu::TowerButton,
             miner_menu::{MinerMenu, UpgradeButton},
             theme,
         },
         levels::phase::StartPhaseButton,
-        logistics::production::Recipe,
-        state::InteractionMode,
-        towers::{miner::Miner, tower_type::TowerType},
+        logistics::{
+            lines::{ConveyorLine, LineFrom, LineState, LineTo},
+            production::Recipe,
+        },
+        state::{InGameState, InteractionMode},
+        towers::{conveyor::Conveyor, miner::Miner, tower_type::TowerType},
     };
 
     struct Game(App);
@@ -244,6 +251,64 @@ mod tests {
             world.query::<&MinerMenu>().iter(world).count()
         }
 
+        fn conveyors(&mut self) -> usize {
+            let world = self.0.world_mut();
+            world.query::<&Conveyor>().iter(world).count()
+        }
+
+        fn shift_click_hex(&mut self, hex: Hex) {
+            self.key(KeyCode::ShiftLeft, ButtonState::Pressed);
+            self.click_hex(hex);
+            self.key(KeyCode::ShiftLeft, ButtonState::Released);
+        }
+
+        fn key(&mut self, key_code: KeyCode, state: ButtonState) {
+            let world = self.0.world_mut();
+            let window = world
+                .query_filtered::<Entity, With<PrimaryWindow>>()
+                .single(world)
+                .unwrap();
+            world.write_message(KeyboardInput {
+                key_code,
+                logical_key: Key::Unidentified(NativeKey::Unidentified),
+                state,
+                text: None,
+                repeat: false,
+                window,
+            });
+            self.run(1);
+        }
+
+        /// Builds a turret whose intake faces the miner's output in the west.
+        fn build_turret_facing_east(&mut self, hex: Hex) {
+            self.pick(TowerType::Turret);
+            self.0
+                .world_mut()
+                .resource_mut::<PlacementState>()
+                .active
+                .as_mut()
+                .unwrap()
+                .angle = HexDir(3);
+            self.click_hex(hex);
+            assert!(self.occupied(hex));
+        }
+
+        /// Asserts that one line of `pieces` conveyors runs from the miner into `target`.
+        fn assert_miner_feeds(&mut self, target: Hex, pieces: usize) {
+            let world = self.0.world_mut();
+            let miner = world
+                .query_filtered::<Entity, With<Miner>>()
+                .single(world)
+                .unwrap();
+            let target = world.resource::<Grid>().occupant[&target];
+            let lines = world
+                .query::<(&ConveyorLine, &LineFrom, &LineTo)>()
+                .iter(world)
+                .map(|(line, from, to)| (line.state, line.pieces.len(), from.0, to.0))
+                .collect::<Vec<_>>();
+            assert_eq!(lines, [(LineState::Flowing, pieces, miner, target)]);
+        }
+
         fn click_upgrade(&mut self) {
             let world = self.0.world_mut();
             let position = world
@@ -325,6 +390,8 @@ mod tests {
             .single(world)
             .unwrap()
             .translation;
+        // The first click starts a conveyor there, the second builds it.
+        game.click(play + Vec2::new(-150.0, 0.0));
         game.click(play + Vec2::new(-150.0, 0.0));
         assert_eq!(
             game.0.world().resource::<Grid>().occupant.len(),
@@ -387,5 +454,93 @@ mod tests {
         game.click_hex(Hex::ZERO);
         game.click_upgrade();
         assert_eq!((game.miner(), game.currency()), ((1, 8.0), 49));
+    }
+
+    #[test]
+    fn a_conveyor_grows_from_its_start_into_a_route() {
+        let mut game = Game::start();
+        let target = Hex::new(-5, 0);
+        game.build_turret_facing_east(target);
+        let before = game.currency();
+
+        // The first click only starts the route.
+        game.pick(TowerType::Conveyor);
+        game.click_hex(Hex::new(-2, 0));
+        assert_eq!(game.mode(), InteractionMode::Placing);
+        assert_eq!((game.conveyors(), game.currency()), (0, before));
+
+        // The second one builds it, connected to the ports on both sides.
+        game.click_hex(Hex::new(-4, 0));
+        assert_eq!((game.mode(), game.previews()), (InteractionMode::Normal, 0));
+        assert_eq!((game.conveyors(), game.currency()), (3, before - 3));
+        game.assert_miner_feeds(target, 3);
+    }
+
+    #[test]
+    fn a_route_runs_from_building_to_building_through_pinned_corners() {
+        let mut game = Game::start();
+        let target = Hex::new(-5, 0);
+        game.build_turret_facing_east(target);
+
+        let corner = Hex::new(-4, 2);
+        game.pick(TowerType::Conveyor);
+        game.click_hex(Hex::ZERO);
+        game.shift_click_hex(corner);
+        assert_eq!(game.conveyors(), 0);
+        game.click_hex(target);
+
+        assert!(game.occupied(corner));
+        let pieces = game.conveyors();
+        assert!(pieces > 3);
+        game.assert_miner_feeds(target, pieces);
+    }
+
+    #[test]
+    fn a_loose_belt_is_extended_into_an_input_and_never_an_output() {
+        let mut game = Game::start();
+        game.pick(TowerType::Conveyor);
+        game.click_hex(Hex::ZERO);
+        game.click_hex(Hex::new(-3, 0));
+        assert_eq!(game.conveyors(), 2);
+
+        // Not rotated, the factory's output on its east side is the closer port.
+        let factory = Hex::new(-8, 0);
+        game.pick(TowerType::LightBulletFactory);
+        game.click_hex(factory);
+        game.pick(TowerType::Conveyor);
+        game.click_hex(Hex::new(-3, 0));
+        game.click_hex(factory);
+
+        let pieces = game.conveyors();
+        game.assert_miner_feeds(factory, pieces);
+    }
+
+    #[test]
+    fn escape_drops_a_started_route_and_one_too_expensive_is_not_built() {
+        let mut game = Game::start();
+        game.0.world_mut().resource_mut::<Currency>().0 = 2;
+        game.pick(TowerType::Conveyor);
+        game.click_hex(Hex::new(-2, 0));
+        game.click_hex(Hex::new(-4, 0));
+        assert_eq!(game.mode(), InteractionMode::Placing);
+        assert_eq!((game.conveyors(), game.currency()), (0, 2));
+
+        // The conveyor stays picked and the game keeps running.
+        game.key(KeyCode::Escape, ButtonState::Pressed);
+        game.key(KeyCode::Escape, ButtonState::Released);
+        let world = game.0.world();
+        assert_eq!(
+            world.resource::<State<InGameState>>().get(),
+            &InGameState::Running
+        );
+        let active = world.resource::<PlacementState>().active.as_ref().unwrap();
+        assert!(active.route.is_empty());
+
+        // Two clicks on one hex build a single conveyor.
+        let spot = Hex::new(4, 0);
+        game.click_hex(spot);
+        game.click_hex(spot);
+        assert!(game.occupied(spot));
+        assert_eq!((game.conveyors(), game.currency()), (1, 1));
     }
 }

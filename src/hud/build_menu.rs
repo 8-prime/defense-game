@@ -33,7 +33,7 @@ struct TowerIcon(TowerType);
 #[derive(Component)]
 struct PriceText(TowerType);
 
-/// Names the hovered building, or else the selected one.
+/// Names the hovered building, or else the selected one. Explains how to lay conveyors.
 #[derive(Component)]
 struct NameLabel;
 
@@ -208,7 +208,16 @@ fn update_name_label(
         return;
     };
     label.set_if_neq(Visibility::Inherited);
-    text.set_if_neq(Text::new(tower_type.define().name));
+
+    let laying = placement
+        .active
+        .as_ref()
+        .filter(|active| hovered.is_none() && active.tower_type == TowerType::Conveyor);
+    text.set_if_neq(Text::new(match laying {
+        Some(active) if active.route.is_empty() => "Conveyor: click where it starts",
+        Some(_) => "Click to build, Shift+click to pin a corner, Esc to start over",
+        None => tower_type.define().name,
+    }));
 }
 
 fn handle_tower_button(

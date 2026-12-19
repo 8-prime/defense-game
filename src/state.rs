@@ -1,5 +1,7 @@
 use bevy::prelude::*;
 
+use crate::construction::placement::PlacementState;
+
 pub fn plugin(app: &mut App) {
     app.init_state::<GameState>()
         .add_sub_state::<InGameState>()
@@ -61,11 +63,19 @@ pub fn handle_escape(
     input: Res<ButtonInput<KeyCode>>,
     current_state: Res<State<InGameState>>,
     mut next_state: ResMut<NextState<InGameState>>,
+    mut placement: ResMut<PlacementState>,
 ) {
-    if input.just_pressed(KeyCode::Escape) {
-        next_state.set(match current_state.get() {
-            InGameState::Running => InGameState::Paused,
-            InGameState::Paused => InGameState::Running,
-        });
+    if !input.just_pressed(KeyCode::Escape) {
+        return;
     }
+
+    // Dropping a started conveyor route comes before pausing.
+    if placement.cancel_route() {
+        return;
+    }
+
+    next_state.set(match current_state.get() {
+        InGameState::Running => InGameState::Paused,
+        InGameState::Paused => InGameState::Running,
+    });
 }

@@ -2,7 +2,7 @@ use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
 
 use crate::{
     currency::Currency,
-    grid::{Grid, footprint::Footprint, hex_dir::HexDir, hex_layout::HexLayout},
+    grid::{Grid, footprint::Footprint, hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
     input::{CursorHex, WorldPress, update_cursor_hex},
     state::InteractionMode,
     towers::{self, TowerAssets, tower_type::TowerType},
@@ -27,11 +27,27 @@ pub struct PlacementState {
     pub active: Option<ActivePlacement>,
 }
 
-#[derive(Clone, Copy)]
+impl PlacementState {
+    /// Drops a started conveyor route but keeps the conveyor picked.
+    /// Returns whether there was one.
+    pub fn cancel_route(&mut self) -> bool {
+        match &mut self.active {
+            Some(active) if !active.route.is_empty() => {
+                active.route.clear();
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
 pub struct ActivePlacement {
     pub tower_type: TowerType,
     pub preview_entity: Entity,
     pub angle: HexDir,
+    /// Only used by conveyors: the pressed start, then every pinned corner.
+    /// Empty until the route is started. See `construction::routing`.
+    pub route: Vec<Hex>,
 }
 
 #[derive(Component)]
@@ -73,6 +89,7 @@ pub fn begin_placement(
         tower_type,
         preview_entity,
         angle: HexDir::default(),
+        route: Vec::new(),
     });
     // Not `set`: when already placing, that would run `clear_placement` on the new preview.
     mode.set_if_different(InteractionMode::Placing);
@@ -99,16 +116,23 @@ pub fn rotate_placement(
 pub fn update_placement(
     placement: Res<PlacementState>,
     cursor_hex: Res<CursorHex>,
-    mut transforms: Query<&mut Transform, With<TowerPreview>>,
+    mut previews: Query<(&mut Transform, &mut Visibility), With<TowerPreview>>,
     hex_layout: Res<HexLayout>,
 ) {
     let Some(active) = &placement.active else {
         return;
     };
 
-    let Ok(mut transform) = transforms.get_mut(active.preview_entity) else {
+    let Ok((mut transform, mut visibility)) = previews.get_mut(active.preview_entity) else {
         return;
     };
+
+    // A started route draws its own preview.
+    visibility.set_if_neq(if active.route.is_empty() {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    });
 
     transform.rotation = active.angle.to_rotation();
     if let Some(hex) = cursor_hex.0 {
@@ -129,6 +153,11 @@ fn place_on_press(
     let Some(active) = &placement.active else {
         return;
     };
+
+    // Conveyors are laid as routes. See `construction::routing`.
+    if active.tower_type == TowerType::Conveyor {
+        return;
+    }
 
     let def = active.tower_type.define();
 

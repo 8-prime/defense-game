@@ -6,12 +6,17 @@ use crate::{
     grid::{footprint::Footprint, hex::Hex, hex_dir::HexDir, hex_layout::HexLayout},
     state::GameState,
     towers::{
-        conveyor::Conveyor, light_bullet_factory::LightBulletFactory, merger::Merger, ports::Ports,
-        scrapper::Scrapper, splitter::Splitter, tower_type::TowerType,
+        conveyor::{Conveyor, ConveyorPiece},
+        light_bullet_factory::LightBulletFactory,
+        merger::Merger,
+        ports::Ports,
+        scrapper::Scrapper,
+        splitter::Splitter,
+        tower_type::TowerType,
     },
 };
 
-mod conveyor;
+pub mod conveyor;
 mod light_bullet_factory;
 pub mod merger;
 pub mod miner;
@@ -30,6 +35,7 @@ pub fn plugin(app: &mut App) {
 #[derive(Resource)]
 pub struct TowerAssets {
     pub towers: HashMap<TowerType, TowerVisuals>,
+    pub conveyors: HashMap<ConveyorPiece, Handle<WorldAsset>>,
 }
 
 pub struct TowerVisuals {
@@ -51,7 +57,15 @@ fn load_tower_assets(mut commands: Commands, asset_server: Res<AssetServer>) {
             },
         );
     }
-    commands.insert_resource(TowerAssets { towers });
+    let conveyors = ConveyorPiece::ALL
+        .into_iter()
+        .map(|piece| {
+            let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(piece.scene_path()));
+            (piece, scene)
+        })
+        .collect();
+
+    commands.insert_resource(TowerAssets { towers, conveyors });
 }
 
 pub fn spawn_tower(
@@ -73,7 +87,15 @@ pub fn spawn_tower(
             spawn_structure(commands, tower_type, Scrapper, transform, tower_assets)
         }
         TowerType::Conveyor => {
-            spawn_structure(commands, tower_type, Conveyor, transform, tower_assets)
+            spawn_conveyor(
+                commands,
+                ConveyorPiece::Straight,
+                origin,
+                angle,
+                hex_layout,
+                tower_assets,
+            );
+            return;
         }
         TowerType::Splitter => {
             spawn_structure(commands, tower_type, Splitter, transform, tower_assets)
@@ -94,6 +116,34 @@ pub fn spawn_tower(
             Footprint::placed(definition.footprint, origin, angle),
         ));
     }
+}
+
+/// Spawns one conveyor mesh with belt ends matching its model and rotation.
+pub fn spawn_conveyor(
+    commands: &mut Commands,
+    piece: ConveyorPiece,
+    origin: Hex,
+    angle: HexDir,
+    hex_layout: &HexLayout,
+    tower_assets: &TowerAssets,
+) -> Option<Entity> {
+    let scene = tower_assets.conveyors.get(&piece)?.clone();
+    let transform = Transform::from_translation(hex_layout.hex_to_world(origin))
+        .with_rotation(angle.to_rotation());
+
+    let entity = commands
+        .spawn((
+            Conveyor,
+            WorldAssetRoot(scene),
+            transform,
+            DespawnOnExit(GameState::Playing),
+        ))
+        .id();
+    commands.entity(entity).insert((
+        Ports::from_defs(piece.ports(), origin, angle),
+        Footprint::placed(&[Hex::ZERO], origin, angle),
+    ));
+    Some(entity)
 }
 
 /// Spawns a structure that only needs its scene and a marker component.

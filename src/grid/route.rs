@@ -9,13 +9,15 @@ impl Grid {
     /// free (see [`Grid::is_free`]); `from` and `to` themselves may be occupied,
     /// so they can be the hexes of the source and target buildings.
     ///
+    /// Hexes in `avoid` are treated as occupied, for routes laid in several parts.
+    ///
     /// Returns `None` when no such path exists.
-    pub fn conveyor_path(&self, from: Hex, to: Hex) -> Option<Vec<Hex>> {
+    pub fn conveyor_path(&self, from: Hex, to: Hex, avoid: &[Hex]) -> Option<Vec<Hex>> {
         astar(
             &from,
             |&hex| {
                 hex.neighbors()
-                    .filter(|&n| n == to || self.is_free(n))
+                    .filter(|&n| n == to || (self.is_free(n) && !avoid.contains(&n)))
                     .map(|n| (n, 1))
                     .collect::<Vec<_>>()
             },
