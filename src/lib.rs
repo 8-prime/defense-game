@@ -8,6 +8,7 @@ mod currency;
 mod damage;
 mod debug;
 mod enemies;
+mod explosion;
 mod grid;
 mod hitbox;
 mod hud;
@@ -18,6 +19,7 @@ mod logistics;
 mod menu;
 mod paths;
 mod random;
+mod shell;
 mod state;
 mod towers;
 
@@ -40,5 +42,5 @@ pub fn plugin(app: &mut App) {
         logistics::plugin,
     ))
     // A tuple of plugins ends at 15.
-    .add_plugins(lighting::plugin);
+    .add_plugins((lighting::plugin, shell::plugin, explosion::plugin));
 }

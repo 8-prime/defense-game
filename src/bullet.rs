@@ -164,7 +164,7 @@ fn load_bullet_assets(
 
 /// A streak that starts at the origin and thins and fades out along +Z, which is
 /// behind a bullet flying forward.
-fn trail_mesh() -> Mesh {
+pub fn trail_mesh() -> Mesh {
     let mesh = Cone {
         radius: TRAIL_RADIUS,
         height: TRAIL_LENGTH,

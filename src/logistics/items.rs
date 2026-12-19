@@ -12,10 +12,13 @@ pub enum ItemKind {
     Ore,
     /// Ammo made by the light bullet factory, used by turrets.
     LightBullet,
+    /// Ammo made by the light shell factory, used by mortars.
+    LightShell,
 }
 
 impl ItemKind {
-    pub const ALL: &'static [ItemKind] = &[ItemKind::Ore, ItemKind::LightBullet];
+    pub const ALL: &'static [ItemKind] =
+        &[ItemKind::Ore, ItemKind::LightBullet, ItemKind::LightShell];
     pub const COUNT: usize = Self::ALL.len();
 
     fn index(self) -> usize {

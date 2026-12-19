@@ -8,7 +8,9 @@ use crate::{
     towers::{
         conveyor::{Conveyor, ConveyorPiece},
         light_bullet_factory::LightBulletFactory,
+        light_shell_factory::LightShellFactory,
         merger::Merger,
+        mortar::Mortar,
         ports::Ports,
         scrapper::Scrapper,
         splitter::Splitter,
@@ -18,8 +20,10 @@ use crate::{
 
 pub mod conveyor;
 mod light_bullet_factory;
+mod light_shell_factory;
 pub mod merger;
 pub mod miner;
+mod mortar;
 pub mod ports;
 mod scrapper;
 pub mod splitter;
@@ -29,6 +33,7 @@ mod turret;
 pub fn plugin(app: &mut App) {
     app.add_systems(Startup, load_tower_assets);
     turret::plugin(app);
+    mortar::plugin(app);
     scrapper::plugin(app);
 }
 
@@ -109,6 +114,14 @@ pub fn spawn_tower(
             commands,
             tower_type,
             LightBulletFactory,
+            transform,
+            tower_assets,
+        ),
+        TowerType::Mortar => spawn_structure(commands, tower_type, Mortar, transform, tower_assets),
+        TowerType::LightShellFactory => spawn_structure(
+            commands,
+            tower_type,
+            LightShellFactory,
             transform,
             tower_assets,
         ),

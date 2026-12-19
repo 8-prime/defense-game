@@ -39,6 +39,8 @@ impl Currency {
         match item {
             ItemKind::Ore => 1,
             ItemKind::LightBullet => 1,
+            // The ore that went into it.
+            ItemKind::LightShell => 8,
         }
     }
 }

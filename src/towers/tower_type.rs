@@ -9,16 +9,20 @@ pub enum TowerType {
     Splitter,
     Merger,
     LightBulletFactory,
+    Mortar,
+    LightShellFactory,
 }
 
 impl TowerType {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Turret,
         Self::Scrapper,
         Self::Conveyor,
         Self::Splitter,
         Self::Merger,
         Self::LightBulletFactory,
+        Self::Mortar,
+        Self::LightShellFactory,
     ];
 
     pub fn define(&self) -> TowerDefinition {
@@ -110,6 +114,33 @@ impl TowerType {
                 icon_path: "ui/light_bullet_factory.png",
                 footprint: const { &[Hex::ZERO, Hex::new(1, 0)] },
                 // Spans the origin hex and its HexDir(0) neighbour; flows along that axis.
+                ports: const {
+                    &[
+                        PortDef::input(Hex::ZERO, 3),
+                        PortDef::output(Hex::new(1, 0), 0),
+                    ]
+                },
+            },
+            TowerType::Mortar => TowerDefinition {
+                name: "Mortar",
+                price: 20,
+                range: 16.0,
+                scale: 1.0,
+                scene_path: "mortar.glb",
+                icon_path: "ui/mortar.png",
+                footprint: &[Hex::ZERO],
+                // Feed chute on the back edge.
+                ports: const { &[PortDef::input(Hex::ZERO, 3)] },
+            },
+            TowerType::LightShellFactory => TowerDefinition {
+                name: "Light Shell Factory",
+                price: 15,
+                range: 0.0,
+                scale: 1.0,
+                scene_path: "light_shell_factory.glb",
+                icon_path: "ui/light_shell_factory.png",
+                footprint: const { &[Hex::ZERO, Hex::new(1, 0)] },
+                // Laid out like the light bullet factory.
                 ports: const {
                     &[
                         PortDef::input(Hex::ZERO, 3),

@@ -19,8 +19,8 @@ use crate::{
 
 mod aim;
 mod fire;
-mod flash;
-mod glow;
+pub(super) mod flash;
+pub(super) mod glow;
 
 /// Fires one shot per light bullet that arrives in its inbox.
 #[derive(Component)]
