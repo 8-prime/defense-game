@@ -1,14 +1,16 @@
 //! The bottom bar: currency on the left, the buildings to pick from next to it.
-//! On the right, the menu of the miner while it is open.
+//! On the right, the menu of the selected building while it is open.
 
 use bevy::prelude::*;
 
 use crate::{currency::Currency, state::GameState, towers::TowerAssets};
 
 pub mod build_menu;
+pub mod building_menu;
 mod currency;
 pub mod miner_menu;
 pub mod theme;
+pub mod tower_menu;
 
 pub fn plugin(app: &mut App) {
     app.add_systems(
@@ -17,7 +19,9 @@ pub fn plugin(app: &mut App) {
     );
     build_menu::plugin(app);
     currency::plugin(app);
+    building_menu::plugin(app);
     miner_menu::plugin(app);
+    tower_menu::plugin(app);
 }
 
 fn spawn_hud(mut commands: Commands, currency: Res<Currency>, tower_assets: Res<TowerAssets>) {

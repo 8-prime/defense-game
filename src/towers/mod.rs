@@ -131,6 +131,7 @@ pub fn spawn_tower(
     if let Some(entity) = spawned {
         commands.entity(entity).insert((
             PlayerBuilt,
+            tower_type,
             Ports::from_defs(definition.ports, origin, angle),
             Footprint::placed(definition.footprint, origin, angle),
         ));
@@ -160,6 +161,7 @@ pub fn spawn_conveyor(
         .id();
     commands.entity(entity).insert((
         PlayerBuilt,
+        TowerType::Conveyor,
         Ports::from_defs(piece.ports(), origin, angle),
         Footprint::placed(&[Hex::ZERO], origin, angle),
     ));

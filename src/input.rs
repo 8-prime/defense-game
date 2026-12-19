@@ -105,7 +105,8 @@ mod tests {
         grid::{Grid, hex_dir::HexDir},
         hud::{
             build_menu::{DestroyButton, TowerButton},
-            miner_menu::{MinerMenu, UpgradeButton},
+            building_menu::BuildingMenu,
+            miner_menu::UpgradeButton,
             theme,
         },
         levels::phase::StartPhaseButton,
@@ -114,7 +115,7 @@ mod tests {
             production::Recipe,
         },
         state::{InGameState, InteractionMode},
-        towers::{conveyor::Conveyor, miner::Miner, tower_type::TowerType},
+        towers::{conveyor::Conveyor, miner::Miner, stats::TowerStats, tower_type::TowerType},
     };
 
     struct Game(App);
@@ -261,9 +262,26 @@ mod tests {
             self.0.world().resource::<Currency>().0
         }
 
-        fn miner_menus(&mut self) -> usize {
+        /// The buildings with an open menu.
+        fn menus(&mut self) -> Vec<Entity> {
             let world = self.0.world_mut();
-            world.query::<&MinerMenu>().iter(world).count()
+            world
+                .query::<&BuildingMenu>()
+                .iter(world)
+                .map(|menu| menu.building)
+                .collect()
+        }
+
+        fn miner_menus(&mut self) -> usize {
+            self.menus()
+                .into_iter()
+                .filter(|&building| self.0.world().get::<Miner>(building).is_some())
+                .count()
+        }
+
+        fn shows_text(&mut self, text: &str) -> bool {
+            let world = self.0.world_mut();
+            world.query::<&Text>().iter(world).any(|it| it.0 == text)
         }
 
         fn conveyors(&mut self) -> usize {
@@ -524,6 +542,58 @@ mod tests {
         game.click_hex(Hex::ZERO);
         assert_eq!(game.miner_menus(), 0);
         assert_eq!(game.mode(), InteractionMode::Placing);
+    }
+
+    #[test]
+    fn the_tower_menu_shows_the_stats_of_the_clicked_tower() {
+        let mut game = Game::start();
+        game.0.world_mut().resource_mut::<Currency>().0 = 1000;
+        let spots = [
+            (TowerType::Turret, Hex::new(4, 0)),
+            (TowerType::Mortar, Hex::new(-4, 0)),
+            (TowerType::LightBulletFactory, Hex::new(0, 4)),
+        ];
+        let [turret, mortar, _] = spots.map(|(tower, hex)| {
+            game.pick(tower);
+            game.click_hex(hex);
+            game.0.world().resource::<Grid>().occupant[&hex]
+        });
+        assert_eq!(game.menus(), [], "building something doesn't open its menu");
+
+        for (tower, shots, damage) in [(turret, 1234, 5678.4), (mortar, 7, 900.0)] {
+            let mut stats = game.0.world_mut().get_mut::<TowerStats>(tower).unwrap();
+            stats.shots = shots;
+            stats.damage = damage;
+        }
+
+        game.click_hex(spots[0].1);
+        assert_eq!(game.menus(), [turret]);
+        assert!(game.shows_text("Turret"));
+        assert!(game.shows_text("1,234") && game.shows_text("5,678"));
+
+        // It keeps counting while it is open.
+        let mut stats = game.0.world_mut().get_mut::<TowerStats>(turret).unwrap();
+        stats.shots += 1;
+        game.run(1);
+        assert!(game.shows_text("1,235"));
+
+        // There is only one menu, whatever kind of building it is for.
+        game.click_hex(spots[1].1);
+        assert_eq!(game.menus(), [mortar]);
+        assert!(game.shows_text("Mortar") && game.shows_text("900"));
+        assert!(!game.shows_text("1,235"));
+        game.click_hex(Hex::ZERO);
+        assert_eq!((game.menus().len(), game.miner_menus()), (1, 1));
+        game.click_hex(spots[0].1);
+        assert_eq!(game.menus(), [turret]);
+
+        // A factory has nothing to show.
+        game.click_hex(spots[2].1);
+        assert_eq!(game.menus(), []);
+
+        game.click_hex(spots[0].1);
+        game.click_destroy();
+        assert_eq!(game.menus(), []);
     }
 
     #[test]

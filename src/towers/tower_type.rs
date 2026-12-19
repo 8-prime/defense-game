@@ -1,6 +1,9 @@
+use bevy::ecs::component::Component;
+
 use crate::{grid::hex::Hex, towers::ports::PortDef};
 
-#[derive(Eq, PartialEq, Hash, Debug, Clone, Copy)]
+/// Which building something is. Everything the player builds carries it.
+#[derive(Component, Eq, PartialEq, Hash, Debug, Clone, Copy)]
 pub enum TowerType {
     Turret,
     Scrapper,

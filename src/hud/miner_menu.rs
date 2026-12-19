@@ -1,6 +1,4 @@
-//! The menu on the right that shows a miner's stats and sells its upgrades.
-//!
-//! A press on a miner opens it, a press anywhere else in the world closes it.
+//! What the building menu shows for a miner: its stats, and its upgrades for sale.
 
 use bevy::{
     picking::hover::Hovered,
@@ -11,11 +9,12 @@ use bevy::{
 
 use crate::{
     currency::Currency,
-    grid::Grid,
-    hud::theme,
-    input::WorldPress,
+    hud::{
+        building_menu::{BuildingMenu, spawn_row, spawn_title},
+        theme,
+    },
     logistics::{items::Outbox, production::Recipe},
-    state::{GameState, InteractionMode},
+    state::GameState,
     towers::miner::Miner,
 };
 
@@ -24,16 +23,7 @@ pub fn plugin(app: &mut App) {
         Update,
         (update_stats, update_upgrade_button).run_if(in_state(GameState::Playing)),
     );
-    app.add_systems(OnEnter(InteractionMode::Placing), close_menu);
-    app.add_systems(OnEnter(InteractionMode::Destroying), close_menu);
-    app.add_observer(open_or_close_menu.run_if(in_state(InteractionMode::Normal)));
     app.add_observer(buy_upgrade);
-}
-
-/// The open menu. It only exists while it is shown.
-#[derive(Component)]
-pub struct MinerMenu {
-    miner: Entity,
 }
 
 #[derive(Component)]
@@ -59,128 +49,15 @@ struct PriceTag;
 #[derive(Component)]
 struct PriceText;
 
-fn open_or_close_menu(
-    press: On<WorldPress>,
-    grid: Res<Grid>,
-    miners: Query<(), With<Miner>>,
-    menus: Query<(Entity, &MinerMenu)>,
-    mut commands: Commands,
-) {
-    let miner = grid
-        .occupant
-        .get(&press.hex)
-        .copied()
-        .filter(|&entity| miners.contains(entity));
-
-    for (menu, open_for) in &menus {
-        if miner == Some(open_for.miner) {
-            return;
-        }
-        commands.entity(menu).despawn();
-    }
-    if let Some(miner) = miner {
-        spawn_menu(&mut commands, miner);
-    }
-}
-
-fn close_menu(mut commands: Commands, menus: Query<Entity, With<MinerMenu>>) {
-    for menu in &menus {
-        commands.entity(menu).despawn();
-    }
-}
-
-fn spawn_menu(commands: &mut Commands, miner: Entity) {
-    commands
-        .spawn((
-            Name::new("Miner Menu"),
-            MinerMenu { miner },
-            Node {
-                position_type: PositionType::Absolute,
-                right: px(16),
-                height: percent(100),
-                align_items: AlignItems::Center,
-                ..default()
-            },
-            // Only centres the panel; presses above and below it belong to the world.
-            Pickable::IGNORE,
-            DespawnOnExit(GameState::Playing),
-        ))
-        .with_children(|menu| {
-            menu.spawn((
-                Node {
-                    width: px(260),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(10),
-                    padding: UiRect::all(px(16)),
-                    border: UiRect::all(px(1)),
-                    border_radius: BorderRadius::all(px(14)),
-                    ..default()
-                },
-                BackgroundColor(theme::PANEL),
-                BorderColor::all(theme::PANEL_BORDER),
-                BoxShadow::new(Color::BLACK.with_alpha(0.45), px(0), px(6), px(0), px(18)),
-            ))
-            .with_children(|panel| {
-                spawn_row(panel, "Miner", 20.0, theme::TEXT, &[Stat::Level]);
-                // Divider.
-                panel.spawn((
-                    Node {
-                        height: px(1),
-                        ..default()
-                    },
-                    BackgroundColor(theme::PANEL_BORDER),
-                ));
-                spawn_row(
-                    panel,
-                    "Ore per second",
-                    14.0,
-                    theme::TEXT_MUTED,
-                    &[Stat::Rate, Stat::RateGain],
-                );
-                spawn_row(panel, "Stored", 14.0, theme::TEXT_MUTED, &[Stat::Stored]);
-                spawn_upgrade_button(panel);
-            });
-        });
-}
-
-/// A label on the left with stats on the right.
-fn spawn_row(
-    panel: &mut ChildSpawnerCommands,
-    label: &str,
-    label_size: f32,
-    label_color: Color,
-    stats: &[Stat],
-) {
-    panel
-        .spawn(Node {
-            align_items: AlignItems::Center,
-            column_gap: px(6),
-            ..default()
-        })
-        .with_children(|row| {
-            row.spawn((
-                Text::new(label),
-                TextFont::from_font_size(label_size),
-                TextColor(label_color),
-                Node {
-                    // Pushes the stats to the right edge.
-                    margin: UiRect::right(auto()),
-                    ..default()
-                },
-            ));
-            for &stat in stats {
-                row.spawn((
-                    stat,
-                    Text::default(),
-                    TextFont::from_font_size(14.0),
-                    TextColor(match stat {
-                        Stat::Level => theme::TEXT_MUTED,
-                        Stat::RateGain => theme::ACCENT,
-                        Stat::Rate | Stat::Stored => theme::TEXT,
-                    }),
-                ));
-            }
-        });
+pub fn spawn_content(panel: &mut ChildSpawnerCommands) {
+    spawn_title(panel, "Miner", &[(Stat::Level, theme::TEXT_MUTED)]);
+    spawn_row(
+        panel,
+        "Ore per second",
+        &[(Stat::Rate, theme::TEXT), (Stat::RateGain, theme::ACCENT)],
+    );
+    spawn_row(panel, "Stored", &[(Stat::Stored, theme::TEXT)]);
+    spawn_upgrade_button(panel);
 }
 
 fn spawn_upgrade_button(panel: &mut ChildSpawnerCommands) {
@@ -231,11 +108,11 @@ fn spawn_upgrade_button(panel: &mut ChildSpawnerCommands) {
 
 fn update_stats(
     time: Res<Time<Fixed>>,
-    menu: Single<&MinerMenu>,
+    menu: Single<&BuildingMenu>,
     miners: Query<(&Miner, &Recipe, &Outbox)>,
     texts: Query<(&Stat, &mut Text)>,
 ) {
-    let Ok((miner, recipe, outbox)) = miners.get(menu.miner) else {
+    let Ok((miner, recipe, outbox)) = miners.get(menu.building) else {
         return;
     };
     let rate = recipe.per_second(time.timestep());
@@ -260,14 +137,14 @@ fn format_rate(rate: f32) -> String {
 
 fn update_upgrade_button(
     currency: Res<Currency>,
-    menu: Single<&MinerMenu>,
+    menu: Single<&BuildingMenu>,
     miners: Query<&Miner>,
     button: Single<(&Hovered, Has<Pressed>, &mut BackgroundColor), With<UpgradeButton>>,
     label: Single<(&mut Text, &mut TextColor), With<UpgradeLabel>>,
     mut price_tag: Single<&mut Node, With<PriceTag>>,
     price: Single<(&mut Text, &mut TextColor), (With<PriceText>, Without<UpgradeLabel>)>,
 ) {
-    let Ok(miner) = miners.get(menu.miner) else {
+    let Ok(miner) = miners.get(menu.building) else {
         return;
     };
     let upgrade = miner.next_upgrade();
@@ -318,14 +195,14 @@ fn update_upgrade_button(
 fn buy_upgrade(
     event: On<Activate>,
     buttons: Query<(), With<UpgradeButton>>,
-    menu: Single<&MinerMenu>,
+    menu: Single<&BuildingMenu>,
     mut miners: Query<(&mut Miner, &mut Recipe)>,
     mut currency: ResMut<Currency>,
 ) {
     if !buttons.contains(event.entity) {
         return;
     }
-    if let Ok((mut miner, mut recipe)) = miners.get_mut(menu.miner) {
+    if let Ok((mut miner, mut recipe)) = miners.get_mut(menu.building) {
         miner.buy_upgrade(&mut recipe, &mut currency);
     }
 }
