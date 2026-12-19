@@ -198,6 +198,8 @@ pub struct BulletHit {
 
 #[derive(Component)]
 pub struct Bullet {
+    /// The tower that fired it. May be gone by the time the bullet hits.
+    pub source: Entity,
     pub dir: Vec3,
     pub speed: f32,
     pub damage: f32,
@@ -262,6 +264,7 @@ fn bullet_damage(
             }
 
             message_writer.write(DamageMessage {
+                source: bullet.source,
                 target: enemy_entity,
                 amount: bullet.damage,
             });
@@ -283,6 +286,7 @@ fn bullet_damage(
 pub fn spawn_bullet(
     commands: &mut Commands,
     assets: &BulletAssets,
+    source: Entity,
     dir: Vec3,
     position: Vec3,
     speed: f32,
@@ -295,7 +299,12 @@ pub fn spawn_bullet(
         .looking_to(dir, Vec3::Y);
 
     let mut bullet = commands.spawn((
-        Bullet { dir, speed, damage },
+        Bullet {
+            source,
+            dir,
+            speed,
+            damage,
+        },
         Ttl::from_secs(BULLET_RANGE / speed),
         Mesh3d(assets.mesh.clone()),
         MeshMaterial3d(if tracer {

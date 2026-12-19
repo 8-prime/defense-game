@@ -27,6 +27,7 @@ mod mortar;
 pub mod ports;
 mod scrapper;
 pub mod splitter;
+pub mod stats;
 pub mod tower_type;
 mod turret;
 

@@ -8,9 +8,10 @@ use crate::{
     state::GameState,
     towers::{
         TowerAssets,
+        stats::TowerStats,
         turret::{
             aim::aim_turrets,
-            fire::{ShotCount, fire_turrets, load_turret_sounds},
+            fire::{fire_turrets, load_turret_sounds},
             flash::{MuzzleFlashAssets, load_muzzle_flash, muzzle_flash, update_muzzle_flashes},
             glow::{muzzle_light, update_muzzle_lights},
         },
@@ -24,7 +25,7 @@ pub(super) mod glow;
 
 /// Fires one shot per light bullet that arrives in its inbox.
 #[derive(Component)]
-#[require(Inbox = Inbox::new(200, &[ItemKind::LightBullet]), ShotCount)]
+#[require(Inbox = Inbox::new(200, &[ItemKind::LightBullet]), TowerStats)]
 pub struct Turret;
 
 #[derive(Component)]

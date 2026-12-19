@@ -14,6 +14,7 @@ use crate::{
     paths::{PathFollower, Paths},
     shell::{FLIGHT_SECS, Shell, ShellAssets, elevation, in_blast, spawn_shell},
     towers::{
+        stats::TowerStats,
         tower_type::TowerType,
         turret::{
             flash::{MuzzleFlash, MuzzleFlashAssets, muzzle_flash},
@@ -25,7 +26,7 @@ use crate::{
 /// Fires the light shells that arrive in its inbox, but only when there is something
 /// to hit. Shells are too expensive to waste; until then they wait.
 #[derive(Component)]
-#[require(Inbox = Inbox::new(20, &[ItemKind::LightShell]), Gunner)]
+#[require(Inbox = Inbox::new(20, &[ItemKind::LightShell]), Gunner, TowerStats)]
 pub struct Mortar;
 
 /// Fixed ticks between two shots: as fast as one factory makes shells. Only matters for
@@ -134,7 +135,17 @@ fn fire_mortars(
     time: Res<Time>,
     paths: Res<Paths>,
     shell_assets: Res<ShellAssets>,
-    mut mortars: Query<(&Transform, &mut Inbox, &mut Gunner, &MortarParts), With<Mortar>>,
+    mut mortars: Query<
+        (
+            Entity,
+            &Transform,
+            &mut Inbox,
+            &mut Gunner,
+            &mut TowerStats,
+            &MortarParts,
+        ),
+        With<Mortar>,
+    >,
     enemies: Query<(Entity, &Transform, &PathFollower, &MovementSpeed), With<Enemy>>,
     shells: Query<&Shell>,
     globals: Query<&GlobalTransform>,
@@ -157,7 +168,7 @@ fn fire_mortars(
         })
         .collect();
 
-    for (mortar, mut inbox, mut gunner, parts) in &mut mortars {
+    for (entity, mortar, mut inbox, mut gunner, mut stats, parts) in &mut mortars {
         gunner.reload = gunner.reload.saturating_sub(1);
         if inbox.counts().get(ItemKind::LightShell) == 0 {
             continue;
@@ -204,7 +215,14 @@ fn fire_mortars(
 
         inbox.take(ItemKind::LightShell, 1);
         gunner.reload = RELOAD_TICKS;
-        spawn_shell(&mut commands, &shell_assets, muzzle.translation(), to);
+        stats.shots += 1;
+        spawn_shell(
+            &mut commands,
+            &shell_assets,
+            entity,
+            muzzle.translation(),
+            to,
+        );
         for mark in &mut marks {
             mark.covered |= in_blast(to, mark.lands_at);
         }

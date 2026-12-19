@@ -35,6 +35,8 @@ pub fn plugin(app: &mut App) {
 
 #[derive(Component)]
 pub struct Shell {
+    /// The tower that fired it. May be gone by the time the shell lands.
+    source: Entity,
     from: Vec3,
     /// Where it will hit the ground.
     pub to: Vec3,
@@ -64,6 +66,8 @@ pub fn elevation(distance: f32) -> f32 {
 /// A shell hit the ground.
 #[derive(Message)]
 pub struct ShellImpact {
+    /// The tower that fired the shell.
+    pub source: Entity,
     pub at: Vec3,
 }
 
@@ -106,8 +110,19 @@ fn load_shell_assets(
     });
 }
 
-pub fn spawn_shell(commands: &mut Commands, assets: &ShellAssets, from: Vec3, to: Vec3) {
-    let shell = Shell { from, to, age: 0.0 };
+pub fn spawn_shell(
+    commands: &mut Commands,
+    assets: &ShellAssets,
+    source: Entity,
+    from: Vec3,
+    to: Vec3,
+) {
+    let shell = Shell {
+        source,
+        from,
+        to,
+        age: 0.0,
+    };
     commands
         .spawn((
             shell.transform(),
@@ -135,7 +150,10 @@ fn fly_shells(
     for (entity, mut shell, mut transform) in &mut shells {
         shell.age += time.delta_secs();
         if shell.secs_left() <= 0.0 {
-            impacts.write(ShellImpact { at: shell.to });
+            impacts.write(ShellImpact {
+                source: shell.source,
+                at: shell.to,
+            });
             commands.entity(entity).despawn();
             continue;
         }
@@ -152,6 +170,7 @@ fn blast(
         for (target, transform) in &enemies {
             if in_blast(impact.at, transform.translation) {
                 damage.write(DamageMessage {
+                    source: impact.source,
                     target,
                     amount: DAMAGE,
                 });
@@ -170,7 +189,10 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::damage::{Health, apply_damage};
+    use crate::{
+        damage::{Health, apply_damage},
+        towers::stats::TowerStats,
+    };
 
     #[test]
     fn a_shell_hurts_everything_around_where_it_lands() {
@@ -193,8 +215,10 @@ mod tests {
             enemy(BLAST_RADIUS - 0.1),
             enemy(BLAST_RADIUS + 0.1),
         ];
+        let source = world.spawn(TowerStats::default()).id();
         world.spawn((
             Shell {
+                source,
                 from: Vec3::Y,
                 to: target,
                 age: 0.0,
@@ -214,11 +238,14 @@ mod tests {
         assert_eq!(damage_after(8), [0.0; 3], "still in the air");
         // It hits once, then it is gone.
         assert_eq!(damage_after(10), [DAMAGE, DAMAGE, 0.0]);
+        let stats = world.get::<TowerStats>(source).unwrap();
+        assert_eq!(stats.damage, f64::from(2.0 * DAMAGE));
     }
 
     #[test]
     fn a_shell_leaves_the_barrel_the_way_it_points() {
         let shell = Shell {
+            source: Entity::PLACEHOLDER,
             from: Vec3::ZERO,
             to: Vec3::NEG_Z * 12.0,
             age: 0.0,

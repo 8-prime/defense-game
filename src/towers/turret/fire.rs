@@ -5,7 +5,10 @@ use bevy::prelude::*;
 use crate::{
     bullet::{BulletAssets, spawn_bullet},
     logistics::items::{Inbox, ItemKind},
-    towers::turret::{Turret, TurretParts, flash::MuzzleFlash, glow::MuzzleLight},
+    towers::{
+        stats::TowerStats,
+        turret::{Turret, TurretParts, flash::MuzzleFlash, glow::MuzzleLight},
+    },
 };
 
 #[derive(Resource)]
@@ -23,20 +26,7 @@ const BULLET_SPEED: f32 = 40.0;
 
 /// Every how many shots one is a tracer. Only tracers cast light, so this is the
 /// knob for how many lights a busy screen has to pay for.
-const TRACER_EVERY: u32 = 3;
-
-/// How many shots a turret has fired.
-#[derive(Component, Default)]
-pub struct ShotCount(u32);
-
-impl ShotCount {
-    /// Counts one shot; returns whether it is a tracer.
-    fn next_is_tracer(&mut self) -> bool {
-        let tracer = self.0 % TRACER_EVERY == 0;
-        self.0 = self.0.wrapping_add(1);
-        tracer
-    }
-}
+const TRACER_EVERY: u64 = 3;
 
 /// Shoots every bullet in the inbox: as many shots per tick as bullets arrived.
 ///
@@ -45,7 +35,7 @@ impl ShotCount {
 /// within it, so a steady supply looks like a steady stream (see below).
 pub fn fire_turrets(
     time: Res<Time<Fixed>>,
-    turrets: Query<(&mut Inbox, &mut ShotCount, &TurretParts), With<Turret>>,
+    turrets: Query<(Entity, &mut Inbox, &mut TowerStats, &TurretParts), With<Turret>>,
     mut lights: Query<&mut MuzzleLight>,
     mut flashes: Query<&mut MuzzleFlash>,
     sounds: Res<TurretSounds>,
@@ -53,7 +43,7 @@ pub fn fire_turrets(
     bullet_assets: Res<BulletAssets>,
     globals: Query<&GlobalTransform>,
 ) {
-    for (mut inbox, mut shot_count, parts) in turrets {
+    for (turret, mut inbox, mut stats, parts) in turrets {
         // Without a muzzle (model still loading) the bullets stay in the inbox.
         let Ok(muzzle) = globals.get(parts.muzzle) else {
             continue;
@@ -84,13 +74,15 @@ pub fn fire_turrets(
             spawn_bullet(
                 &mut commands,
                 &bullet_assets,
+                turret,
                 dir,
                 pos + dir * flown,
                 BULLET_SPEED,
                 33.0, // damage
                 3.5,  // size
-                shot_count.next_is_tracer(),
+                stats.shots % TRACER_EVERY == 0,
             );
+            stats.shots += 1;
         }
 
         // commands.spawn((
